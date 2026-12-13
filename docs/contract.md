@@ -1,0 +1,175 @@
+# 膳知接口与状态契约
+
+所有接口为本地演示 API，角色由请求体 `role` 模拟，不做真实身份认证。
+
+## 状态读取
+
+`GET /api/state?role=elder&resident=1&date=YYYY-MM-DD&meal=lunch`
+
+- `role`：`elder | family | care | kitchen | dietitian | admin`
+- `date`：今天前 2 天至未来 7 天；缺省为明天
+- `meal`：`breakfast | lunch | dinner`
+
+角色化裁剪：
+
+| 角色 | 可见档案 | 排序 | 看板/协同 | 模型/实验/审计 |
+| --- | --- | --- | --- | --- |
+| elder / family | 本人完整、他人最小化 | 本人 | 本人餐单/请求/家庭输入 | 本人推荐依据 |
+| care | 全部临床档案 | 当前长者 | 未选餐、待确认、加菜、调整、特殊餐 | 只读模型/KPI |
+| kitchen | 姓名+房号+质地+过敏原+饮食类型 | 无 | 加菜、调整、特殊餐标签、份数/库存 | 无临床反馈 |
+| dietitian | 全部临床档案 | 当前长者 | 营养缺口、菜单覆盖、规则、视频 | 规则/KPI |
+| admin | 全部 | 当前长者 | 全部 | 设置、实验、审计 |
+
+`GET /api/health` 返回服务状态；`GET /api/experiment` 返回离线实验报告；`GET /credits/photos` 返回图片来源。
+
+## 核心类型（节选）
+
+```ts
+type Resident = {
+  id: number; name: string; nickname: string; age: number; sex: string; room: string;
+  care_unit: string; capability: 'autonomous' | 'assisted' | 'proxy';
+  texture: 'regular' | 'soft' | 'minced' | 'pureed' | 'liquid' | 'nil';
+  allergies: string[]; diet_orders: string[]; taboos: string[];
+  chewing: number; swallowing: number; digestion: number; frailty: number; severity: number;
+  tube_feeding: boolean; weight: number; height: number; meds: string[];
+  outdoor_minutes: number; bowel: string; appetite: string; preferences: string[];
+  family: { name: string; relation: string }; notes: string;
+  capability_label?: string; texture_label?: string; diet_labels?: string[];
+}
+
+type Evaluation = {
+  status: 'allowed' | 'modified' | 'quota' | 'excluded';
+  texture: string | null; texture_label: string; texture_note: string;
+  hard_reasons: { dimension: string; detail: string; hard: boolean }[];
+  soft_reasons: { dimension: string; detail: string; hard: boolean }[];
+  requires_quota: boolean; quota_diet: string | null;
+  modification: { texture: string; texture_label: string; note: string; diet: string | null } | null;
+}
+
+type Order = {
+  id: number; resident: number; name: string; room: string; care_unit: string;
+  date: string; meal: string; items: { dish: number; texture: string; note: string }[];
+  dishes: { dish: number; name: string; texture_label: string; note: string }[];
+  source: 'elder' | 'care_escort' | 'care_proxy' | 'care_confirm' | 'family';
+  status: 'pending' | 'confirmed' | 'cooking' | 'ready' | 'delivered' | 'cancelled';
+  intent: { expressed_by: string; assisted_by: string; proxy_reason: string; note?: string };
+  note: string; created_at: string; updated_at?: string;
+}
+
+type State = {
+  today: string; now: string; role: string; date: string; meal: string;
+  phase: { phase: 'open' | 'locked' | 'served'; cutoff_at: string; serve_at: string;
+           minutes_left: number; minutes_to_serve: number };
+  menu: { status: string; items: number[]; dishes: (Dish & { my?: Evaluation })[];
+          coverage: Coverage; warnings: Warning[] };
+  ranked: (Dish & { score: number; reason: string; contributions: Record<string, number>;
+                    evaluation: Evaluation })[];
+  model: { mode: string; name: string; events: number; cold: boolean; eligible: boolean;
+           ranker: string; min_events: number; scope: string; candidates: number;
+           excluded: number; safety_violations: number } | null;
+  excluded: { dish: Dish; evaluation: Evaluation; alternatives: ...[] }[];
+  order: Order | null; orders: Order[]; specials: Special[]; feedback: Feedback[];
+  requests: AddDishRequest[]; adjustments: Adjustment[]; family_inputs: FamilyInput[];
+  alerts: { total: number; overdue: number; urgent: number; units: UnitAlerts[];
+            pending_orders: Order[] } | null;
+  kpis: KPI | null; demand: Demand | null; settings: Settings | null;
+  audit: AuditEntry[]; experiment: ExperimentReport | null;
+  video_prompts: VideoPrompt[]; videos: Video[];
+  quota_available: Record<string, number>; quotas: Quota[];
+}
+```
+
+完整 `State` 以 `src/types.ts` 为准；后端 `service.build_state` 是唯一权威实现。
+
+## 动作
+
+所有 POST 使用 JSON，含 `{role, resident}`，成功返回 `{ok:true,...}`，失败返回 `{detail: 中文字符串或 {message,warnings}}`。
+
+### 选餐与反馈
+
+| 路径 | 字段 | 允许角色 | 说明 |
+| --- | --- | --- | --- |
+| `/order` | `date,meal,items[],textures?,note?,quota_confirm?,intent_note?` | elder, care, admin | 截止前新建/修改；半自主长者提交后为 `pending`，护理确认；代选档案禁止长者下单；代选记录意愿来源 |
+| `/orders/{id}/confirm` | 无 | care, admin | 确认陪同选餐，`pending → confirmed`，来源 `care_confirm` |
+| `/orders/{id}/cancel` | 无 | elder, care, admin | 仅 `pending/confirmed` 且截止前 |
+| `/orders/{id}/advance` | `status:cooking|ready|delivered` | kitchen, admin | 按状态机推进 |
+| `/feedback` | `order_id,dish,rating:-1|0|1,intake:0|25|50|75|100,reason?,note?` | elder, care, admin | 仅已送达；质地/温度/份量障碍不写入口味偏好 |
+
+### 搜索、请求、调整
+
+| 路径 | 字段 | 角色 | 说明 |
+| --- | --- | --- | --- |
+| `/search` | `text,date,meal` | elder,family,care,admin | 返回三档：直接可选 / 质地改良 / 加菜请求；营养搜索返回档案缺口与菜品翻译；会记录搜索并触发视频 |
+| `/request` | `text,desired,category,date,meal,reason?,alternatives?,source?` | elder,family,care,admin | 创建加菜请求 |
+| `/requests/{id}/reply` | `status:accepted|substituted|rejected,reply,alternative_dish?,alternative_date?,add_to_menu?` | kitchen,dietitian,admin | 必须给有理由的回复；替代可追加菜单 |
+| `/adjustment` | `order_id,items[],textures?,reason` | care,dietitian,admin | 仅截止后且订单未开始制作；计算库存/排程影响 |
+| `/adjustments/{id}/decide` | `status:accepted|rejected,reply` | kitchen,admin | 接受后替换餐单 |
+
+### 档案、家属、配额
+
+| 路径 | 字段 | 角色 | 说明 |
+| --- | --- | --- | --- |
+| `/profile` | 八维字段、过敏原、治疗饮食、禁忌、用药、活动、体重等 | care,dietitian,admin | 服务端派生质地/管饲；取消安全冲突的未备餐订单并返回 `cancelled` |
+| `/preferences` | `preferences[]` | elder,care,dietitian,admin | 长者自改口味标签 |
+| `/family-input` | `text,tags?,author?,relation?` | family,care,admin | 家属提交，默认进入护理审核 |
+| `/family-input/{id}/review` | `status:accepted|rejected` | care,dietitian,admin | 接受后并入偏好标签 |
+| `/quota` | `diet,note?,date?` | care,dietitian,admin | 在营养师预设周上限内授予一次弹性配额 |
+
+### 菜单、特殊餐、协同
+
+| 路径 | 字段 | 角色 | 说明 |
+| --- | --- | --- | --- |
+| `/menu/preview` | `date,meal,items[]` | kitchen,dietitian,admin | 返回适配计数、覆盖、警告、发布 token |
+| `/menu/publish` | 预览字段 + `token,acknowledge,override_reason` | kitchen,dietitian,admin | 高风险警告需确认+填写放行理由并审计；token 过期拒绝 |
+| `/menu/suggest` | `date,meal` | kitchen,dietitian,admin | 安全覆盖优先的贪心配餐建议 |
+| `/special` | `date,meal,diet,texture,items[],note` | care,dietitian,admin | 独立特殊餐医嘱；同餐已有特殊餐拒绝 |
+| `/specials/{id}/advance` | `status:cooking|ready|checked|delivered` | kitchen,admin | `ready` 后必须扫码核对才能 checked/delivered |
+| `/specials/{id}/check` | `code` | kitchen,admin | 双标签核对；错误码返回 409 并持久化差错审计 |
+| `/outreach` | `date,meal,status:contacted|refused|ill|forgot|skip,note` | care,admin | 未选餐联系记录 |
+| `/video` | `video,action:play|complete|dismiss,trigger?` | elder,family,care,admin | 记录观看/完成 |
+| `/video/push` | `video,trigger?,note?` | care,dietitian,admin | 护理/营养师推送小课堂 |
+
+### 治理
+
+| 路径 | 字段 | 角色 | 说明 |
+| --- | --- | --- | --- |
+| `/rules` | `kind,from_dish,to_dish,nutrient,rationale` | dietitian,admin | 新建替代规则（草稿） |
+| `/rules/{id}` | `status:approved|disabled` | dietitian,admin | 审核上线/停用 |
+| `/notes` | `date,meal,text` | elder,family,care,dietitian,admin | 营养缺口备注；厨房端只读可见 |
+| `/notes/{id}/done` | 无 | care,dietitian,admin | 完成备注 |
+| `/settings` | `model?,quota?,menu?` | admin | 模型排序器、最小证据、配额上限、菜单参数 |
+
+## 餐次与截止
+
+| 餐次 | 供餐 | 截止 |
+| --- | --- | --- |
+| 早餐 | 07:30 | 前一天 21:00 |
+| 午餐 | 11:30 | 当天 09:00 |
+| 晚餐 | 17:30 | 当天 13:30 |
+
+截止前可直接改单；截止后只能由护理发起调整。配餐端推进状态与特殊餐核对不受截止限制，但必须在供餐流程内。
+
+## 安全判定顺序
+
+1. 数据完整性（档案/菜品缺字段→排除）；
+2. 管饲/特殊餐冲突；
+3. 过敏原交集；
+4. 民族/宗教/个人禁忌；
+5. 质地等级与物理风险（骨刺、粗纤维、混合质地、粘稠）；
+6. 咀嚼/吞咽/消化限制；
+7. 治疗饮食（`avoid` 可为硬约束或弹性配额；`caution` 为改良）；
+8. 弹性配额可用性；
+9. 以上全部通过后，才进入协同排序。
+
+任何一步失败都返回 `excluded`；排序层只接受 `allowed/modified`，并防御性丢弃越界候选（计入 `safety_violations`）。
+
+## 错误码
+
+- `403`：角色无权或代选/家属范围限制
+- `404`：长者/订单/规则/视频不存在
+- `409`：状态冲突（截止、已备餐、特殊餐重复、警告放行、配额用完、标签不匹配）
+- `422`：字段格式/长度/日期范围错误
+
+## 演示边界
+
+角色切换不是认证；数据为示例；视频为本地分镜；没有真实消息、支付、医疗设备或生产审计。上线前须完成真实授权、机构数据治理、临床验证与安全评审。

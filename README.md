@@ -1,0 +1,190 @@
+# 膳知 · 康宁颐养院智慧膳食与照护协同
+
+[![CI](https://github.com/ZTX-creat/kangning-shanzhi/actions/workflows/ci.yml/badge.svg)](https://github.com/ZTX-creat/kangning-shanzhi/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-2f6b4f)](https://www.python.org/)
+[![Vue 3](https://img.shields.io/badge/vue-3.5-42b883)](https://vuejs.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2f6b4f)](LICENSE)
+
+面向养老机构膳食服务的本地演示系统：以**临床安全为底线、老人自主意愿为优先、照护协同为支撑**，把“推荐什么菜”推进到“老人能不能安全吃到、吃对”。
+
+系统不是单一选餐页，而是六个角色工作台：
+
+| 角色 | 核心能力 |
+| --- | --- |
+| 长者端 | 完全自主 / 半自主 / 代选分层；大图菜单；语音搜索“想吃什么”；想吃但被排除时发起加菜请求；餐后反馈；事件触发小课堂 |
+| 家属端 | 查看长者餐单与照护记录；提交“老人爱吃什么”进入护理审核；不直接下单 |
+| 护理端 | 八维评估档案；逐道查看排除原因；陪同/代选并记录意愿来源；截止前未选餐看板；连续两次未选餐告警；截止后配餐调整；弹性配额确认；视频推送 |
+| 配餐端 | 菜单发布前适配标注与高风险警告；加菜请求处理；特殊餐独立流程与双标签扫码核对；按餐食类型分层汇总份数与库存；出餐/配送状态 |
+| 营养师端 | 营养缺口分析；菜单覆盖与配餐备注；营养相近替代规则审核；治疗饮食弹性配额；重点长者档案复核 |
+| 管理端 | 安全/业务 KPI；推荐治理与模型切换；ALS/BPR/NCF 离线实验；配额与菜单参数；审核日志 |
+
+## 界面
+
+| 长者端 · 能力分层与完整菜单 | 护理端 · 未选餐与协同看板 |
+| --- | --- |
+| ![长者选餐](docs/screenshots/elder-menu.png) | ![护理总览](docs/screenshots/care-overview.png) |
+
+| 配餐端 · 份数与库存分层 | 管理端 · 实验与安全审计 |
+| --- | --- |
+| ![配餐汇总](docs/screenshots/kitchen-demand.png) | ![算法实验](docs/screenshots/experiment.png) |
+
+## 快速启动
+
+需要 Python 3.10+、Node.js 20+。在项目根目录运行：
+
+```powershell
+git clone https://github.com/ZTX-creat/kangning-shanzhi.git
+cd kangning-shanzhi
+python -m pip install -r requirements.txt
+npm install
+npm run build
+.\start.cmd
+```
+
+访问 <http://127.0.0.1:8060>（如果 8060 已被旧进程占用，启动器会自动选择 8061、8062… 并在终端打印实际地址）。SQLite 默认写入 `data/kangning.sqlite3`；可用环境变量 `KANGNING_DB` 指向隔离数据库。
+
+> Windows 提示“在此系统上禁止运行脚本”时，这是 PowerShell 执行策略限制，不是项目错误。请使用 `start.cmd`（推荐，双击或 `cmd /c start.cmd`），或执行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1`。`npm.ps1` 同样受该策略影响，构建时请使用 `npm.cmd run build`。
+>
+> 如果旧演示服务仍占用 8060，新启动器会自动换端口；也可以关闭旧终端或结束旧 uvicorn 进程后再用 8060。
+
+### Windows 命令写法对照
+
+PowerShell 中 `cd` 是 `Set-Location` 的别名，**不支持 cmd 的 `/d` 参数**。下面两种方式都可以：
+
+```powershell
+# PowerShell（注意没有 /d）
+cd kangning-shanzhi
+.\start.cmd
+```
+
+```cmd
+:: cmd.exe
+cd /d kangning-shanzhi
+start.cmd
+```
+
+如果 PowerShell 提示无法加载 `start.ps1`，优先用 `start.cmd`；它不需要修改执行策略。
+
+开发模式：
+
+```powershell
+python -m uvicorn backend.app:app --host 127.0.0.1 --port 8060
+npm run dev
+```
+
+## 演示路径
+
+1. **长者端**默认王秀兰（完全自主、低盐）。查看明日午餐 15 道菜，每道标注“适合您 / 需调整口味或份量 / 需护理确认配额 / 不适合”；点“搜索菜品或营养需求”，输入“想补维生素”体验四步营养翻译；输入“想吃饺子”体验第三档加菜请求；输入“想吃红烧肉”体验质地/口味调整。
+2. **护理端**切换李建国（半自主）或赵淑芬（代选）；查看八维档案、逐道排除原因、未选餐看板、待确认陪同选餐；对今天晚餐（已截止）发起配餐调整。
+3. **配餐端**体验菜单发布预览（高风险警告与放行理由）、加菜请求回复、特殊餐双标签扫码（先输错再输对）、份数/库存汇总。
+4. **营养师端**查看菜单营养来源、创建营养缺口备注、审核替代规则。
+5. **管理端**查看安全指标（硬约束违反=0）、推荐治理、ALS/BPR/NCF 实验和全量审计日志。
+
+演示角色切换不是身份认证；所有姓名、菜谱、营养值、过敏原、订单和视频分镜均为示例或估算。
+
+## 安全架构
+
+推荐链路严格分层，协同过滤**不能**越过安全边界：
+
+```
+八维档案/医嘱/过敏/宗教禁忌
+        ↓  硬约束过滤（fail-closed）
+每位长者“可食菜品集合”
+        ↓  护理干预（代选/特殊餐/截止后调整）
+待推荐或已确认列表
+        ↓  协同过滤排序（仅完全自主、证据≥5、护理未代选）
+合规候选集内的推荐顺序
+        ↓  语音/大模型交互层（只理解、查询、转述理由）
+```
+
+- **硬约束零容忍**：过敏原、宗教/民族禁忌、管饲、与质地等级冲突的菜品绝不进入排序；数据缺失时按“排除”处理。
+- **质地替代**：吞咽/咀嚼受限时可选择软食、细碎、糊化、流食，并记录 IDDSI 等级；安全改良不会隐藏菜品，而是给出替代或加菜请求。
+- **弹性配额**：仅对营养师预设的治疗饮食限制开放，例如糖尿病长者每周一次中高升糖菜品；必须由护理确认并记录，不能绕过过敏/吞咽/禁忌。
+- **特殊餐独立**：软食、糊化、流食、糖尿病餐、低嘌呤餐、肠内营养不经推荐算法，由护理下医嘱；配餐端双标签（姓名 + 饮食类型码）扫码核对，失败记录为差错。
+- **截止后协同**：截止后不可直接改单，由护理发起调整，配餐端即时返回库存/排程影响；接受后写入餐单并留审计。
+- **算法评测**：Food.com 只做离线预训练/冷启动基线；机构安全审计单独记录硬约束违反=0，不使用公开数据宣称养老场景效果。
+
+## 项目结构
+
+```
+backend/
+  app.py           FastAPI 路由与请求模型
+  service.py       角色化状态、下单/代选/协同/特殊餐/KPI 业务
+  safety.py        八维硬约束、菜单审计、搜索三档、营养翻译
+  recommender.py   合规候选集内的 ItemCF/UserCF/混合排序
+  domain.py        菜品库、质地/饮食/禁忌标准、餐次与配额目标
+  storage.py       SQLite JSON 文档存储
+  seed.py          13 位示例长者、菜单、订单、反馈、请求、审计
+  content.py       饮食小课堂分镜库与误区推送
+  audit.py         院区安全候选集审计（写入实验报告）
+  experiment.py    Food.com ALS/BPR/NCF/ItemCF/UserCF/Popular 评测
+src/
+  App.vue          双外壳：长者/家属 + 员工工作台
+  views/           Personal / Care / Kitchen / Governance
+  components/      DishCard、TrayPanel、Sheet、VideoPlayer、TrendChart
+  lib/             API、格式化、语音
+docs/
+  experiment.md    模型协议、指标、公平性与局限
+  photos.md        菜品图片来源与新增菜品图片复用说明
+  contract.md      API/状态契约
+  clinical-boundaries.md  临床边界与上线清单
+  references.md    参考的高星开源项目与采用边界
+tests/
+  test_api.py      角色权限、下单/代选/调整/特殊餐/搜索/配额/发布
+  test_safety.py   硬约束、菜单审计、营养翻译、标签码
+  test_recommender.py  安全候选内排序、冷启动/代选/停用/规则
+  test_audit.py    院区安全审计与报告一致性
+  test_experiment.py   BPR/NCF/ALS 可复现性与报告核对
+```
+
+## 检查
+
+```powershell
+npm run check
+npm run build
+$env:TEMP = "$PWD\.tmp"; $env:TMP = "$PWD\.tmp"
+python -B -m unittest discover -s tests -p "test_*.py" -v
+node tests/browser.mjs
+```
+
+浏览器测试使用本机 Chrome/Edge、Playwright 和独立临时数据库；需要可写临时目录。若在受限沙箱中运行，需允许 Playwright 启动浏览器子进程。
+
+离线实验（需要自行准备 Food.com CSV；运行 Web 服务不需要）：
+
+```powershell
+python -m pip install -r requirements-experiment.txt
+python -m backend.experiment --data "<path-to-foodcom-data>"
+python -m backend.audit --report backend/experiment_report.json
+```
+
+Food.com 数据不随仓库分发；只需准备 `RAW_interactions.csv`、`RAW_recipes.csv`、`PP_recipes.csv`、`interactions_train.csv`、`interactions_test.csv` 等文件。公开数据只用于离线预训练/冷启动基线，不能用于养老场景效果宣称。
+
+## 数据与边界
+
+- 菜品照片来自 Wikimedia Commons / HowToCook 等开放素材；新增菜品使用同类照片的派生裁切图，详见 `docs/photos.md`。
+- 营养值、质地等级、疾病饮食分类、过敏原、清真/素食约束均为演示估算；**不能作为临床处方**。
+- 系统没有真实账号、机构授权、消息推送、医疗设备或生产级审计；角色切换仅用于演示。
+- 小课堂为本地分镜演示，默认不依赖外网视频；生产可替换为权威存量视频或院内实拍，并沿用同一触发元数据。
+- 上线前必须由营养师、护理、配餐、感染控制和法务逐项复核，并完成真实身份认证、数据治理、临床验证、过敏原交叉污染控制和应急流程。
+
+## 参考的开源项目
+
+本项目的业务模型借鉴了以下高星开源项目的成熟做法，**没有复制其代码**；许可证与采用边界见 `docs/references.md`：
+
+- [Mealie](https://github.com/mealie-recipes/mealie) / [Tandoor Recipes](https://github.com/TandoorRecipes/recipes)：菜谱、餐单、膳食计划的数据组织；
+- [Grocy](https://github.com/grocy/grocy)：库存、份数、采购的单位与分层思路；
+- [HowToCook](https://github.com/Anduin2017/HowToCook)：开放菜谱与菜品照片素材；
+- [implicit](https://github.com/benfred/implicit) / [Microsoft Recommenders](https://github.com/microsoft/recommenders)：ALS/BPR/NCF 的算法与评测参考（本项目用 NumPy/SciPy 独立实现）；
+- [IDDSI](https://iddsi.org/)：吞咽质地分级参考；
+- [FastAPI](https://github.com/fastapi/fastapi)、[Vue](https://github.com/vuejs/core)、[lucide](https://github.com/lucide-icons/lucide)：运行时与界面基础。
+
+## 已知缺陷与修复记录
+
+基线版本存在实验模型覆盖不足、测试临时目录权限失败、长者端缺少搜索三档/视频/配额、护理与配餐协同流程缺失等问题。本版本已补齐上述能力；详细变更和验证结果见 `docs/audit.md`。
+
+## 许可证与致谢
+
+- 代码采用 [MIT License](LICENSE)。
+- 菜品照片、参考标准和其他第三方素材不适用 MIT：来源、署名、许可与新增菜品派生关系见 [docs/photos.md](docs/photos.md) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+- 业务模型与算法参考了 Mealie、Tandoor Recipes、Grocy、HowToCook、implicit、Microsoft Recommenders、IDDSI 等开源项目/标准，采用边界见 [docs/references.md](docs/references.md)。
+- 安全报告方式见 [SECURITY.md](SECURITY.md)，贡献指南见 [CONTRIBUTING.md](CONTRIBUTING.md)。

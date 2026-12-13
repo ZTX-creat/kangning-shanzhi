@@ -1,0 +1,254 @@
+{
+  "dataset": "Food.com",
+  "total_interactions": 1132367,
+  "total_users": 226570,
+  "total_items": 231637,
+  "cutoff": "2010-01-01",
+  "end_exclusive": "2011-01-01",
+  "k": 10,
+  "seed": 202612,
+  "min_rating": 4,
+  "min_history": 3,
+  "warm": {
+    "title": "已知菜品排序",
+    "description": "使用 2010 年前的高评分记录训练，预测 2010 年的新偏好。候选菜谱至少有 20 位用户给过高分，排除本人已评价的菜。Popular、ItemCF、UserCF、ALS、BPR、NCF 使用同一训练矩阵、同一评测用户和同一完整候选集。",
+    "train_interactions": 200553,
+    "train_users": 43176,
+    "users": 3919,
+    "items": 4234,
+    "candidates": 4234,
+    "positives": 13964,
+    "runtime_seconds": 154.468,
+    "models": [
+      {
+        "name": "Popular",
+        "recall": 0.03944657603269666,
+        "precision": 0.012145955600918601,
+        "ndcg": 0.025757600248097697,
+        "coverage": 0.008738781294284365,
+        "hits": 476,
+        "seconds": 0.715,
+        "train_seconds": 0.001,
+        "total_seconds": 0.715,
+        "config": {
+          "family": "popularity",
+          "score": "training positive user count"
+        }
+      },
+      {
+        "name": "ItemCF",
+        "recall": 0.016197245521245664,
+        "precision": 0.005486093391171217,
+        "ndcg": 0.011821759383215827,
+        "coverage": 0.8391591875295229,
+        "hits": 215,
+        "seconds": 1.129,
+        "train_seconds": 0.507,
+        "total_seconds": 1.129,
+        "config": {
+          "family": "neighborhood",
+          "similarity": "cosine",
+          "max_neighbors": 80,
+          "score": "sum of similarities to the user's positive items"
+        }
+      },
+      {
+        "name": "UserCF",
+        "recall": 0.010497890631008172,
+        "precision": 0.003444756315386578,
+        "ndcg": 0.007511351904543552,
+        "coverage": 0.7756258856872933,
+        "hits": 135,
+        "seconds": 1.13,
+        "train_seconds": 0.004,
+        "total_seconds": 1.13,
+        "config": {
+          "family": "neighborhood",
+          "similarity": "cosine",
+          "max_neighbors": 80,
+          "score": "sum of positive items of the most similar users"
+        }
+      },
+      {
+        "name": "ALS",
+        "recall": 0.028147608304845237,
+        "precision": 0.008828782852768563,
+        "ndcg": 0.01951421937379533,
+        "coverage": 0.1348606518658479,
+        "hits": 346,
+        "seconds": 4.591,
+        "train_seconds": 3.439,
+        "total_seconds": 4.591,
+        "config": {
+          "family": "matrix-factorization",
+          "loss": "weighted implicit least squares",
+          "dimensions": 16,
+          "iterations": 8,
+          "confidence": 21.0,
+          "regularization": 0.2,
+          "seed": 202612
+        }
+      },
+      {
+        "name": "BPR",
+        "recall": 0.018732743408677234,
+        "precision": 0.0065833120694054606,
+        "ndcg": 0.013374233814614113,
+        "coverage": 0.6353330184222957,
+        "hits": 258,
+        "seconds": 86.684,
+        "train_seconds": 85.169,
+        "total_seconds": 86.684,
+        "config": {
+          "family": "matrix-factorization",
+          "loss": "BPR pairwise logistic",
+          "dimensions": 32,
+          "epochs": 60,
+          "batch_size": 8192,
+          "learning_rate": 0.002,
+          "regularization": 0.0001,
+          "optimizer": "Adam",
+          "negative_sampling": "1 uniform unobserved item per positive pair",
+          "seed": 202612
+        },
+        "train_loss": 0.169919
+      },
+      {
+        "name": "NCF",
+        "recall": 0.03371082606968766,
+        "precision": 0.010181168665475887,
+        "ndcg": 0.02148543137233931,
+        "coverage": 0.22342938119981107,
+        "hits": 399,
+        "seconds": 60.202,
+        "train_seconds": 43.921,
+        "total_seconds": 60.202,
+        "config": {
+          "family": "neural-collaborative-filtering",
+          "architecture": "NeuMF (GMF + MLP)",
+          "loss": "BCEWithLogits",
+          "gmf_dimensions": 8,
+          "mlp_dimensions": 16,
+          "mlp_layers": [
+            32,
+            16,
+            8
+          ],
+          "epochs": 40,
+          "pairs_per_epoch": 50000,
+          "batch_size": 1024,
+          "negatives_per_positive": 4,
+          "learning_rate": 0.001,
+          "weight_decay": 1e-06,
+          "optimizer": "Adam",
+          "negative_sampling": "4 uniform unobserved items per positive pair",
+          "seed": 202612
+        },
+        "train_loss": 0.377319
+      }
+    ]
+  },
+  "cold": {
+    "title": "新菜冷启动",
+    "description": "沿用原训练集与测试集的菜谱划分，仅使用 2010 年前已发布的菜谱。按用户历史偏好与新菜食材的相似度排序。",
+    "train_interactions": 463612,
+    "train_users": 20838,
+    "users": 513,
+    "items": 119934,
+    "candidates": 10561,
+    "positives": 513,
+    "runtime_seconds": 0.947,
+    "models": [
+      {
+        "name": "Content",
+        "recall": 0.003898635477582846,
+        "precision": 0.0003898635477582846,
+        "ndcg": 0.0014030046479362203,
+        "coverage": 0.16371555723889783,
+        "hits": 2,
+        "seconds": 0.946,
+        "train_seconds": 0.0,
+        "total_seconds": 0.946,
+        "config": {
+          "family": "content-based",
+          "features": "TF-IDF cosine over PP_recipes ingredient_ids",
+          "idf": "log((1 + train_items) / (1 + document_frequency))",
+          "normalization": "l2"
+        }
+      }
+    ]
+  },
+  "environment": {
+    "python": "3.13.7",
+    "numpy": "2.3.4",
+    "scipy": "1.17.1",
+    "pandas": "2.3.3",
+    "threadpoolctl": "3.6.0",
+    "blas_threads": 1
+  },
+  "protocol": {
+    "split": "temporal holdout",
+    "train_window": "date < 2010-01-01, rating >= 4, duplicate user/item pairs removed",
+    "evaluation_window": "2010-01-01 <= date < 2011-01-01, rating >= 4",
+    "warm_candidates": "all training recipes with >= 20 distinct positive users",
+    "cold_candidates": "all test recipes that are absent from the cold training split",
+    "ranking_depth": 10,
+    "seen_items_excluded": true,
+    "tie_break": "ascending recipe_id",
+    "warm_fairness": "Popular, ItemCF, UserCF, ALS, BPR and NCF share the identical binary training matrix, evaluation users and complete candidate set; every model scores all candidates.",
+    "negative_sampling": "Used only while fitting BPR/NCF. Evaluation never samples negatives and never truncates the candidate set.",
+    "hyperparameter_selection": "Configurations fixed a priori from common implicit-feedback defaults; no grid search against the 2010 evaluation window.",
+    "timing": "seconds/total_seconds = fit + full-candidate scoring + ranking for one model; train_seconds = fit only. CSV loading, fold construction and metric aggregation are excluded.",
+    "blas_threads": 1,
+    "seed": 202612
+  },
+  "generated_at": "2026-12-13T07:13:09+00:00",
+  "total_runtime_seconds": 159.215,
+  "safety": {
+    "title": "院区安全候选集审计",
+    "description": "对 13 位示例长者、明日午餐菜单执行与线上相同的八维硬约束过滤，并对完全自主长者运行混合协同排序，检查推荐列表是否越过安全边界。该审计不替代临床验证，只证明演示数据上的安全红线为 0。",
+    "violations": 0,
+    "oral_residents": 10,
+    "covered_residents": 10,
+    "recommendations_checked": 96,
+    "safe_candidates": 137,
+    "checks": [
+      {
+        "name": "过敏原/宗教禁忌进入安全候选",
+        "value": 0,
+        "status": "pass"
+      },
+      {
+        "name": "排序越过硬约束",
+        "value": 0,
+        "status": "pass"
+      },
+      {
+        "name": "经口长者无安全选择",
+        "value": 0,
+        "status": "pass"
+      },
+      {
+        "name": "管饲长者无特殊餐医嘱",
+        "value": 0,
+        "status": "pass"
+      },
+      {
+        "name": "安全候选总数",
+        "value": 137,
+        "status": "pass"
+      },
+      {
+        "name": "实际排序条数",
+        "value": 96,
+        "status": "pass"
+      },
+      {
+        "name": "硬约束违反总数",
+        "value": 0,
+        "status": "pass"
+      }
+    ],
+    "violation_samples": []
+  }
+}

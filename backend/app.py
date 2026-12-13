@@ -1,0 +1,505 @@
+"""FastAPI application for 康宁膳知 · 智慧康养膳食与照护协同."""
+from __future__ import annotations
+
+import os
+from contextlib import asynccontextmanager, contextmanager
+from datetime import date as Date, timedelta
+from pathlib import Path
+from typing import Literal
+
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
+
+from . import service, storage
+from .domain import CATALOG, MEALS, now, today
+
+DIR = Path(__file__).resolve().parent
+DIST = DIR.parent / "dist"
+DEFAULT_DB = DIR.parent / "data" / "kangning.sqlite3"
+Role = Literal["elder", "family", "care", "kitchen", "dietitian", "admin"]
+Meal = Literal["breakfast", "lunch", "dinner"]
+
+
+class Action(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    role: Role
+    resident: StrictInt
+
+
+class Booking(Action):
+    date: Date
+    meal: Meal
+    items: list[StrictInt] = Field(min_length=1, max_length=8)
+    textures: dict[int, str] = Field(default_factory=dict)
+    note: str = Field(default="", max_length=120)
+    quota_confirm: bool = False
+    intent_note: str = Field(default="", max_length=120)
+
+
+class OrderAction(Action):
+    pass
+
+
+class Advance(Action):
+    status: Literal["cooking", "ready", "delivered"]
+
+
+class Feedback(Action):
+    order_id: StrictInt
+    dish: StrictInt
+    rating: StrictInt = Field(ge=-1, le=1)
+    intake: StrictInt = Field(ge=0, le=100, multiple_of=25)
+    reason: str = Field(default="", max_length=80)
+    note: str = Field(default="", max_length=120)
+
+
+class Favorite(Action):
+    dish: StrictInt
+    active: bool
+
+
+class Profile(Action):
+    capability: str | None = None
+    texture: str | None = None
+    allergies: list[str] | None = None
+    diet_orders: list[str] | None = None
+    taboos: list[str] | None = None
+    chewing: StrictInt | None = Field(default=None, ge=0, le=4)
+    swallowing: StrictInt | None = Field(default=None, ge=0, le=4)
+    digestion: StrictInt | None = Field(default=None, ge=0, le=4)
+    frailty: StrictInt | None = Field(default=None, ge=0, le=4)
+    severity: StrictInt | None = Field(default=None, ge=0, le=4)
+    tube_feeding: bool | None = None
+    meds: list[str] | None = None
+    outdoor_minutes: StrictInt | None = Field(default=None, ge=0, le=1440)
+    bowel: str | None = None
+    appetite: str | None = None
+    weight: float | None = Field(default=None, ge=25, le=200)
+    height: float | None = Field(default=None, ge=100, le=220)
+    preferences: list[str] | None = None
+    notes: str | None = Field(default=None, max_length=300)
+    cognition: str | None = None
+    mobility: str | None = None
+    weight_loss: bool | None = None
+    anemia: bool | None = None
+    fever: bool | None = None
+    fluid_low: bool | None = None
+
+
+class Preferences(Action):
+    preferences: list[str] = Field(default_factory=list, max_length=20)
+
+
+class FamilyInput(Action):
+    text: str = Field(min_length=1, max_length=300)
+    tags: list[str] = Field(default_factory=list, max_length=8)
+    author: str = Field(default="", max_length=30)
+    relation: str = Field(default="", max_length=20)
+
+
+class FamilyReview(Action):
+    status: Literal["accepted", "rejected"]
+
+
+class SearchBody(Action):
+    text: str = Field(min_length=1, max_length=120)
+    date: Date
+    meal: Meal
+
+
+class RequestBody(Action):
+    text: str = Field(default="", max_length=120)
+    desired: str = Field(min_length=1, max_length=40)
+    category: str = Field(default="其他", max_length=10)
+    date: Date
+    meal: Meal
+    reason: str = Field(default="", max_length=160)
+    alternatives: list[StrictInt] = Field(default_factory=list, max_length=5)
+    source: str = Field(default="search", max_length=10)
+
+
+class RequestReply(Action):
+    status: Literal["accepted", "substituted", "rejected"]
+    reply: str = Field(min_length=1, max_length=200)
+    alternative_dish: StrictInt | None = None
+    alternative_date: str = Field(default="", max_length=10)
+    add_to_menu: bool = False
+
+
+class AdjustmentBody(Action):
+    order_id: StrictInt
+    items: list[StrictInt] = Field(min_length=1, max_length=8)
+    textures: dict[int, str] = Field(default_factory=dict)
+    reason: str = Field(min_length=1, max_length=160)
+
+
+class AdjustmentDecision(Action):
+    status: Literal["accepted", "rejected"]
+    reply: str = Field(min_length=1, max_length=200)
+
+
+class SpecialItem(BaseModel):
+    dish: StrictInt
+    texture: str
+    note: str = Field(default="", max_length=80)
+
+
+class SpecialBody(Action):
+    date: Date
+    meal: Meal
+    diet: str
+    texture: str
+    items: list[SpecialItem] = Field(default_factory=list, max_length=8)
+    note: str = Field(default="", max_length=160)
+
+
+class SpecialAdvance(Action):
+    status: Literal["cooking", "ready", "checked", "delivered"]
+
+
+class SpecialCheck(Action):
+    code: str = Field(min_length=1, max_length=40)
+
+
+class MenuBody(Action):
+    date: Date
+    meal: Meal
+    items: list[StrictInt] = Field(min_length=1, max_length=40)
+
+
+class MenuPublish(MenuBody):
+    token: str = Field(min_length=16)
+    acknowledge: bool = False
+    override_reason: str = Field(default="", max_length=200)
+
+
+class MenuSuggest(Action):
+    date: Date
+    meal: Meal
+
+
+class OutreachBody(Action):
+    date: Date
+    meal: Meal
+    status: Literal["contacted", "refused", "ill", "forgot", "skip"]
+    note: str = Field(default="", max_length=200)
+
+
+class QuotaBody(Action):
+    diet: str
+    note: str = Field(default="", max_length=120)
+    date: Date | None = None
+
+
+class VideoBody(Action):
+    video: str
+    action: Literal["play", "complete", "dismiss"]
+    trigger: str = Field(default="", max_length=40)
+
+
+class VideoPush(Action):
+    video: str
+    trigger: str = Field(default="care_push", max_length=40)
+    note: str = Field(default="", max_length=120)
+
+
+class RuleBody(Action):
+    kind: Literal["texture", "nutrition"]
+    from_dish: StrictInt
+    to_dish: StrictInt
+    nutrient: str = Field(default="", max_length=20)
+    rationale: str = Field(min_length=1, max_length=300)
+
+
+class RuleDecision(Action):
+    status: Literal["approved", "disabled"]
+
+
+class NoteBody(Action):
+    date: Date
+    meal: Meal
+    text: str = Field(min_length=1, max_length=400)
+
+
+class SettingsBody(Action):
+    model: dict | None = None
+    quota: dict | None = None
+    menu: dict | None = None
+
+
+def create_app(database: str | Path | None = None) -> FastAPI:
+    path = database or os.getenv("KANGNING_DB") or os.getenv("SHANZHI_DB") or DEFAULT_DB
+
+    @asynccontextmanager
+    async def lifespan(_):
+        storage.initialize(path)
+        yield
+
+    api = FastAPI(title="康宁膳知 · 智慧康养膳食与照护协同", lifespan=lifespan)
+
+    @contextmanager
+    def action(body: Action, *roles: str):
+        service.require(body.role in roles, "当前角色无权执行此操作", 403)
+        with storage.session(path, write=True) as db:
+            resident = service.resident_or_404(db, body.resident)
+            yield db, resident
+
+    @api.exception_handler(RequestValidationError)
+    async def invalid_request(_, error):
+        field = str(error.errors()[0]["loc"][-1])
+        return JSONResponse({"detail": f"请检查提交内容、长度及格式（{field}）"}, status_code=422)
+
+    @api.get("/api/health")
+    def health():
+        return {"ok": True, "app": "康宁膳知", "version": "1.0.0", "now": now().isoformat(),
+                "today": today().isoformat(), "catalog": len(CATALOG)}
+
+    @api.get("/api/state")
+    def state(resident: int = 1, date: Date | None = None, meal: Meal = "lunch",
+              role: Role = "elder"):
+        day = date or today() + timedelta(days=1)
+        with storage.session(path) as db:
+            return JSONResponse(service.build_state(
+                db, role=role, resident_id=resident, day=day, meal=meal),
+                headers={"Cache-Control": "no-store"})
+
+    @api.get("/api/experiment")
+    def experiment():
+        report = DIR / "experiment_report.json"
+        service.require(report.is_file(), "尚未生成实验报告", 404)
+        return FileResponse(report, media_type="application/json",
+                            headers={"Cache-Control": "no-store"})
+
+    @api.get("/credits/photos", include_in_schema=False)
+    def photos():
+        credits = DIR.parent / "docs" / "photos.md"
+        service.require(credits.is_file(), "暂时无法读取图片来源", 404)
+        return FileResponse(credits, media_type="text/plain; charset=utf-8")
+
+    @api.post("/api/order")
+    def order(body: Booking):
+        with action(body, "elder", "care", "admin") as (db, resident):
+            result = service.place_order(
+                db, role=body.role, resident=resident, day=body.date, meal=body.meal,
+                dish_ids=body.items, textures=body.textures, note=body.note,
+                quota_confirm=body.quota_confirm, intent_note=body.intent_note)
+        return result
+
+    @api.post("/api/orders/{order_id}/confirm")
+    def confirm(order_id: int, body: OrderAction):
+        with action(body, "care", "admin") as (db, resident):
+            return service.confirm_order(db, order_id=order_id, role=body.role,
+                                         actor_resident=resident["id"])
+
+    @api.post("/api/orders/{order_id}/cancel")
+    def cancel(order_id: int, body: OrderAction):
+        with action(body, "elder", "care", "admin") as (db, resident):
+            return service.cancel_order(db, order_id=order_id, role=body.role,
+                                        actor_resident=resident["id"])
+
+    @api.post("/api/orders/{order_id}/advance")
+    def advance(order_id: int, body: Advance):
+        with action(body, "kitchen", "admin") as (db, resident):
+            return service.advance_order(db, order_id=order_id, status=body.status,
+                                         role=body.role, actor_resident=resident["id"])
+
+    @api.post("/api/feedback")
+    def feedback(body: Feedback):
+        with action(body, "elder", "care", "admin") as (db, resident):
+            return service.record_feedback(
+                db, role=body.role, actor_resident=resident["id"], order_id=body.order_id,
+                dish_id=body.dish, rating=body.rating, intake=body.intake,
+                reason=body.reason, note=body.note)
+
+    @api.post("/api/favorite")
+    def favorite(body: Favorite):
+        with action(body, "elder", "care") as (db, resident):
+            service.require(body.dish in CATALOG, "菜品不存在", 404)
+            storage.toggle_favorite(db, resident["id"], body.dish, body.active)
+            if body.active and resident.get("capability") == "autonomous":
+                storage.add_event(db, resident["id"], body.dish, "favorite", 4.0,
+                                  meta={"source": "elder"})
+            storage.log(db, f"{body.role}:{resident['id']}", "收藏菜品",
+                        {"dish": body.dish, "active": body.active})
+        return {"ok": True}
+
+    @api.post("/api/profile")
+    def profile(body: Profile):
+        with action(body, "care", "dietitian", "admin") as (db, resident):
+            changes = body.model_dump(exclude_none=True, exclude={"role", "resident"})
+            return service.update_profile(db, resident=resident, role=body.role,
+                                          actor_resident=resident["id"], changes=changes)
+
+    @api.post("/api/preferences")
+    def preferences(body: Preferences):
+        with action(body, "elder", "care", "dietitian", "admin") as (db, resident):
+            return service.update_preferences(db, resident=resident, role=body.role,
+                                              preferences=body.preferences)
+
+    @api.post("/api/family-input")
+    def family_input(body: FamilyInput):
+        with action(body, "family", "care", "admin") as (db, resident):
+            family = resident.get("family", {})
+            return service.add_family_input(
+                db, resident=resident, role=body.role,
+                author=body.author or family.get("name", "家属"),
+                relation=body.relation or family.get("relation", ""),
+                text=body.text, tags=body.tags)
+
+    @api.post("/api/family-input/{item_id}/review")
+    def family_review(item_id: int, body: FamilyReview):
+        with action(body, "care", "dietitian", "admin") as (db, resident):
+            return service.review_family_input(db, item_id=item_id, role=body.role,
+                                               actor_resident=resident["id"], status=body.status)
+
+    @api.post("/api/search")
+    def search(body: SearchBody):
+        with action(body, "elder", "family", "care", "admin") as (db, resident):
+            return service.search(db, resident=resident, role=body.role, text=body.text,
+                                  day=body.date, meal=body.meal)
+
+    @api.post("/api/request")
+    def request(body: RequestBody):
+        with action(body, "elder", "family", "care", "admin") as (db, resident):
+            return service.create_request(
+                db, resident=resident, role=body.role, desired=body.desired, text=body.text,
+                category=body.category, day=body.date, meal=body.meal, reason=body.reason,
+                alternatives=body.alternatives, source=body.source)
+
+    @api.post("/api/requests/{request_id}/reply")
+    def request_reply(request_id: int, body: RequestReply):
+        with action(body, "kitchen", "admin", "dietitian") as (db, resident):
+            return service.reply_request(
+                db, request_id=request_id, role=body.role, actor_resident=resident["id"],
+                status=body.status, reply=body.reply,
+                alternative_dish=body.alternative_dish,
+                alternative_date=body.alternative_date, add_to_menu=body.add_to_menu)
+
+    @api.post("/api/adjustment")
+    def adjustment(body: AdjustmentBody):
+        with action(body, "care", "dietitian", "admin") as (db, resident):
+            return service.create_adjustment(
+                db, resident=resident, role=body.role, order_id=body.order_id,
+                dish_ids=body.items, textures=body.textures, reason=body.reason)
+
+    @api.post("/api/adjustments/{adjustment_id}/decide")
+    def adjustment_decide(adjustment_id: int, body: AdjustmentDecision):
+        with action(body, "kitchen", "admin") as (db, resident):
+            return service.decide_adjustment(
+                db, adjustment_id=adjustment_id, role=body.role,
+                actor_resident=resident["id"], status=body.status, reply=body.reply)
+
+    @api.post("/api/special")
+    def special(body: SpecialBody):
+        with action(body, "care", "dietitian", "admin") as (db, resident):
+            return service.create_special(
+                db, resident=resident, role=body.role, day=body.date, meal=body.meal,
+                diet=body.diet, texture=body.texture,
+                items=[item.model_dump() for item in body.items], note=body.note)
+
+    @api.post("/api/specials/{special_id}/advance")
+    def special_advance(special_id: int, body: SpecialAdvance):
+        with action(body, "kitchen", "admin") as (db, resident):
+            return service.advance_special(db, special_id=special_id, role=body.role,
+                                           actor_resident=resident["id"], status=body.status)
+
+    @api.post("/api/specials/{special_id}/check")
+    def special_check(special_id: int, body: SpecialCheck):
+        with action(body, "kitchen", "admin") as (db, resident):
+            return service.check_special(db, special_id=special_id, role=body.role,
+                                         actor_resident=resident["id"], code=body.code)
+
+    @api.post("/api/menu/preview")
+    def menu_preview(body: MenuBody):
+        with action(body, "kitchen", "dietitian", "admin") as (db, _):
+            return service.preview_menu(db, body.date.isoformat(), body.meal, body.items)
+
+    @api.post("/api/menu/publish")
+    def menu_publish(body: MenuPublish):
+        with action(body, "kitchen", "dietitian", "admin") as (db, resident):
+            return service.publish_menu(
+                db, role=body.role, actor_resident=resident["id"], day=body.date,
+                meal=body.meal, items=body.items, token=body.token,
+                acknowledge=body.acknowledge, override_reason=body.override_reason)
+
+    @api.post("/api/menu/suggest")
+    def menu_suggest(body: MenuSuggest):
+        with action(body, "kitchen", "dietitian", "admin") as (db, _):
+            return service.suggest_menu(db, day=body.date, meal=body.meal)
+
+    @api.post("/api/outreach")
+    def outreach(body: OutreachBody):
+        with action(body, "care", "admin") as (db, resident):
+            return service.record_outreach(db, resident=resident, role=body.role,
+                                           day=body.date, meal=body.meal,
+                                           status=body.status, note=body.note)
+
+    @api.post("/api/quota")
+    def quota(body: QuotaBody):
+        with action(body, "care", "dietitian", "admin") as (db, resident):
+            return service.grant_quota(db, resident=resident, role=body.role,
+                                       diet=body.diet, note=body.note, day=body.date)
+
+    @api.post("/api/video")
+    def video(body: VideoBody):
+        with action(body, "elder", "family", "care", "admin") as (db, resident):
+            return service.video_event(db, resident=resident, role=body.role,
+                                       video_id=body.video, action=body.action,
+                                       trigger=body.trigger)
+
+    @api.post("/api/video/push")
+    def video_push(body: VideoPush):
+        with action(body, "care", "dietitian", "admin") as (db, resident):
+            return service.push_video(db, resident=resident, role=body.role,
+                                      video_id=body.video, trigger=body.trigger,
+                                      note=body.note)
+
+    @api.post("/api/rules")
+    def rules(body: RuleBody):
+        with action(body, "dietitian", "admin") as (db, resident):
+            return service.create_rule(
+                db, role=body.role, actor_resident=resident["id"], kind=body.kind,
+                from_dish=body.from_dish, to_dish=body.to_dish,
+                nutrient=body.nutrient, rationale=body.rationale)
+
+    @api.post("/api/rules/{rule_id}")
+    def rule_decision(rule_id: int, body: RuleDecision):
+        with action(body, "dietitian", "admin") as (db, resident):
+            return service.decide_rule(db, rule_id=rule_id, role=body.role,
+                                       actor_resident=resident["id"], status=body.status)
+
+    @api.post("/api/notes")
+    def notes(body: NoteBody):
+        with action(body, "elder", "family", "care", "dietitian", "admin") as (db, resident):
+            return service.create_note(db, role=body.role, actor_resident=resident["id"],
+                                       day=body.date, meal=body.meal, text=body.text)
+
+    @api.post("/api/notes/{note_id}/done")
+    def note_done(note_id: int, body: Action):
+        with action(body, "care", "dietitian", "admin") as (db, resident):
+            return service.complete_note(db, note_id=note_id, role=body.role,
+                                         actor_resident=resident["id"])
+
+    @api.post("/api/settings")
+    def settings(body: SettingsBody):
+        with action(body, "admin") as (db, resident):
+            changes = body.model_dump(exclude_none=True, exclude={"role", "resident"})
+            return service.update_settings(db, role=body.role,
+                                           actor_resident=resident["id"], changes=changes)
+
+    @api.get("/{path:path}")
+    def frontend(path: str):
+        service.require(path != "api" and not path.startswith("api/"), "未找到此接口", 404)
+        asset = (DIST / path).resolve()
+        service.require(asset.is_relative_to(DIST.resolve()), "未找到此文件", 404)
+        if asset.is_file():
+            return FileResponse(asset)
+        service.require(not asset.suffix and (DIST / "index.html").is_file(), "未找到此页面", 404)
+        return FileResponse(DIST / "index.html", headers={"Cache-Control": "no-cache"})
+
+    return api
+
+
+app = create_app()
