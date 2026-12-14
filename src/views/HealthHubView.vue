@@ -453,7 +453,8 @@ function openKnowledgeFromSearch(id: number) {
 .health-hero h1 { font-family: var(--font-display); font-size: 32px; letter-spacing: .03em; margin-top: 2px; }
 .health-hero p { color: var(--muted); font-size: 13px; margin-top: 4px; max-width: 640px; }
 .health-search { display: flex; align-items: center; gap: 7px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 999px; padding: 5px 6px 5px 12px; min-width: min(100%, 410px); }
-.health-search input { border: 0; outline: 0; background: transparent; flex: 1; min-width: 150px; font-size: 13px; }
+.health-search input { border: 0; outline: 0; background: transparent; flex: 1; min-width: 0; font-size: 13px; }
+.health-search .btn { flex: 0 0 auto; white-space: nowrap; }
 .health-tabs { align-self: flex-start; }
 .health-tabs button { display: inline-flex; align-items: center; gap: 6px; }
 .tab-count { background: var(--green-soft); color: var(--green-deep); border-radius: 99px; padding: 1px 6px; font-size: 10px; }
