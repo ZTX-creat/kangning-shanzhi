@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import {
-  AlertTriangle, ArrowRight, CalendarDays, Check, ChevronRight, CircleAlert, ClipboardList,
+  AlertTriangle, ArrowRight, BookOpen, CalendarDays, Check, ChevronRight, CircleAlert, ClipboardList,
   Clock3, FileText, HeartHandshake, History, LoaderCircle, MessageSquareHeart, Plus,
   RefreshCw, ShieldCheck, Sparkles, Stethoscope, UsersRound, Utensils, Wand2, X,
 } from 'lucide-vue-next'
 import AssessmentForm from './AssessmentForm.vue'
+import CareEducationPane from './CareEducationPane.vue'
 import DishCard from '../components/DishCard.vue'
 import Sheet from '../components/Sheet.vue'
 import TrayPanel from '../components/TrayPanel.vue'
@@ -28,7 +29,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ 'open-video': [id: string] }>()
 
-const active = ref<'overview' | 'residents' | 'order' | 'coord'>('overview')
+const active = ref<'overview' | 'residents' | 'order' | 'coord' | 'education'>('overview')
 const selected = ref<number[]>([])
 const confirmOpen = ref(false)
 const orderNote = ref('')
@@ -56,6 +57,9 @@ const videoPushNote = ref('')
 const residents = computed(() => props.state.residents)
 const resident = computed(() => props.state.resident)
 const capability = computed(() => resident.value.capability)
+function capabilityLabel(value: unknown) {
+  return capabilityNames[String(value)] || String(value || '')
+}
 const menuDishes = computed<MenuDish[]>(() => props.state.menu.dishes || [])
 const dishMap = computed(() => new Map(menuDishes.value.map(dish => [dish.id, dish])))
 const menuIds = computed(() => menuDishes.value.map(dish => dish.id))
@@ -312,6 +316,12 @@ function openFamilyReview(id: number) { familyReviewItem.value = id }
           <HeartHandshake :size="17" />协同通道
           <small v-if="pendingRequests.length + pendingAdjustments.length">{{ pendingRequests.length + pendingAdjustments.length }}</small>
         </button>
+        <button :aria-current="active === 'education' ? 'page' : undefined" @click="active = 'education'">
+          <BookOpen :size="17" />健康教育
+          <small v-if="state.content.assignments.filter(item => item.status === 'assigned').length">
+            {{ state.content.assignments.filter(item => item.status === 'assigned').length }}
+          </small>
+        </button>
       </nav>
 
       <div class="care-content">
@@ -499,7 +509,7 @@ function openFamilyReview(id: number) { familyReviewItem.value = id }
           </div>
         </template>
 
-        <template v-else>
+        <template v-else-if="active === 'coord'">
           <div class="coord-grid">
             <section class="panel">
               <div class="panel-head"><div><span class="section-kicker">加菜请求</span><h3 class="panel-title">配餐端处理状态</h3></div><MessageSquareHeart :size="18" /></div>
@@ -547,10 +557,12 @@ function openFamilyReview(id: number) { familyReviewItem.value = id }
             </section>
           </div>
         </template>
+        <CareEducationPane v-else-if="active === 'education'" :state="state" :ctx="ctx"
+          :busy="busy" :write="write" :notify="notify" />
       </div>
     </div>
 
-    <Sheet v-if="confirmOpen" title="确认陪同 / 代选" :subtitle="`${resident.nickname} · ${state.date} ${mealLabel(state.meal)} · ${capabilityNames[capability]}`"
+    <Sheet v-if="confirmOpen" title="确认陪同 / 代选" :subtitle="`${resident.nickname} · ${state.date} ${mealLabel(state.meal)} · ${capabilityLabel(capability)}`"
       @close="confirmOpen = false">
       <div class="stack">
         <div v-for="dish in selectedDishes" :key="dish.id" class="confirm-line">

@@ -1,4 +1,6 @@
-import type { Context, ExperimentReport, SearchResult, State } from '../types'
+import type {
+  ArticleDetail, Context, ExperimentReport, RecipeDetail, SearchResult, State,
+} from '../types'
 
 export class ApiError extends Error {
   status: number
@@ -65,6 +67,31 @@ export function postSearch(text: string, context: Context): Promise<SearchResult
 
 export function getExperiment(): Promise<ExperimentReport> {
   return request<ExperimentReport>('/experiment')
+}
+
+export function getArticle(articleId: number, context: Context): Promise<ArticleDetail> {
+  const query = new URLSearchParams({
+    role: context.role, resident: String(context.resident),
+  })
+  return request<ArticleDetail>(`/content/article/${articleId}?${query.toString()}`)
+}
+
+export function getRecipe(dishId: number, context: Context): Promise<RecipeDetail> {
+  const query = new URLSearchParams({
+    role: context.role, resident: String(context.resident),
+    date: context.date, meal: context.meal,
+  })
+  return request<RecipeDetail>(`/content/recipe/${dishId}?${query.toString()}`)
+}
+
+export function searchContent(
+  text: string,
+  context: Context,
+): Promise<{ query: string; articles: any[]; recipes: any[]; videos: any[] }> {
+  const query = new URLSearchParams({
+    q: text, role: context.role, resident: String(context.resident), date: context.date,
+  })
+  return request(`/content/search?${query.toString()}`)
 }
 
 export function errorMessage(error: unknown): string {

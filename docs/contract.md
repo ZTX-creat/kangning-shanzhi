@@ -20,7 +20,17 @@
 | dietitian | 全部临床档案 | 当前长者 | 营养缺口、菜单覆盖、规则、视频 | 规则/KPI |
 | admin | 全部 | 当前长者 | 全部 | 设置、实验、审计 |
 
+> 内容中台另按角色裁剪：长者/家属只看已发布且未过期的文章；护理看已发布文章与当前长者的推送/阅读；营养师/管理员可看草稿、过期内容和审核队列；配餐端只有菜谱做法/质地，没有文章和居民内容历史。详见 `docs/content.md`。
+
 `GET /api/health` 返回服务状态；`GET /api/experiment` 返回离线实验报告；`GET /credits/photos` 返回图片来源。
+
+内容详情：
+
+| 路径 | 参数 | 说明 |
+| --- | --- | --- |
+| `/content/article/{id}` | `role,resident` | 已审核文章正文、来源、审核/有效期、关联菜谱/视频；草稿仅营养师/管理员 |
+| `/content/recipe/{id}` | `role,resident,date,meal` | 菜谱做法、食材、过敏原、质地变体；非配餐端返回该居民 `safety` |
+| `/content/search` | `q,role,resident,date` | 跨知识/菜谱/视频搜索；配餐端返回空 |
 
 ## 核心类型（节选）
 
@@ -75,6 +85,12 @@ type State = {
   kpis: KPI | null; demand: Demand | null; settings: Settings | null;
   audit: AuditEntry[]; experiment: ExperimentReport | null;
   video_prompts: VideoPrompt[]; videos: Video[];
+  content: {
+    categories: ContentCategory[]; knowledge: ArticleSummary[]; recipes: RecipeSummary[];
+    featured: number | null; favorites: ContentFavorite[]; history: ContentHistory[];
+    assignments: ContentAssignment[]; review_queue: ArticleSummary[];
+    sources: ContentSource[]; stats: ContentStats;
+  };
   quota_available: Record<string, number>; quotas: Quota[];
 }
 ```
@@ -138,6 +154,18 @@ type State = {
 | `/notes` | `date,meal,text` | elder,family,care,dietitian,admin | 营养缺口备注；厨房端只读可见 |
 | `/notes/{id}/done` | 无 | care,dietitian,admin | 完成备注 |
 | `/settings` | `model?,quota?,menu?` | admin | 模型排序器、最小证据、配额上限、菜单参数 |
+
+### 健康内容（v1.1.0）
+
+| 路径 | 字段 | 角色 | 说明 |
+| --- | --- | --- | --- |
+| `/content/favorite` | `kind:article|dish|video,content_id,active` | elder,family,care,dietitian,admin | 收藏/取消；菜品同步旧收藏表；配餐端禁用 |
+| `/content/view` | `kind,content_id,action:view|read|complete` | elder,family,care,dietitian,admin | 浏览/阅读历史；命中待读推送时标记已读 |
+| `/content/assign` | `kind:article|video,content_id,note` | care,dietitian,admin | 推送已发布内容；草稿不可推送 |
+| `/content/assignments/{id}/status` | `status:assigned|read|completed|dismissed` | elder,family,care,dietitian,admin | 更新阅读状态；个人只能改自己的 |
+| `/content/article/{id}/review` | `status:published|draft|expired` | dietitian,admin | 审核发布、转草稿、下线；写审计 |
+
+**不提供** `/content/medication`、`/content/interaction`、条码或用药查询接口。
 
 ## 餐次与截止
 

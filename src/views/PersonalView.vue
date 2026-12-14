@@ -38,7 +38,8 @@ const rankMap = computed(() => new Map(props.state.ranked.map((dish, index) => [
 const rankScore = computed(() => new Map(props.state.ranked.map(dish => [dish.id, dish.score])))
 const favorites = computed(() => new Set(props.state.favorites))
 const pageTitle = computed(() => ({
-  menu: '明日选餐', orders: '我的餐单', videos: '饮食小课堂', requests: '想吃的菜', profile: '膳食档案',
+  menu: '明日选餐', orders: '我的餐单', health: '健康知识', videos: '饮食小课堂',
+  requests: '想吃的菜', profile: '膳食档案',
 }[props.page]))
 const phase = computed(() => props.state.phase)
 const canEditCart = computed(() => phase.value.phase === 'open' && !isFamily.value)

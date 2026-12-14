@@ -6,6 +6,7 @@ import {
   Sparkles, Stethoscope, TrendingDown, TrendingUp, UsersRound, Utensils, Video,
 } from 'lucide-vue-next'
 import AssessmentForm from './AssessmentForm.vue'
+import ContentStudio from './ContentStudio.vue'
 import Sheet from '../components/Sheet.vue'
 import TrendChart from '../components/TrendChart.vue'
 import { errorMessage, getExperiment } from '../lib/api'
@@ -29,6 +30,9 @@ const report = ref<ExperimentReport | null>(null)
 const reportLoading = ref(false)
 const reportError = ref('')
 const residentSheet = ref<Resident | null>(null)
+function capabilityLabel(value: unknown) {
+  return capabilityNames[String(value)] || String(value || '')
+}
 const cameraOpen = ref(false)
 const videoPushOpen = ref(false)
 const videoPushId = ref('')
@@ -52,6 +56,7 @@ const tabs = computed(() => isAdmin.value ? [
   { id: 'model', label: '推荐治理', icon: Scale },
   { id: 'experiment', label: '算法实验', icon: FlaskConical },
   { id: 'rules', label: '替代规则', icon: BookOpen },
+  { id: 'content', label: '内容库', icon: BookOpen },
   { id: 'settings', label: '规则与设置', icon: Settings2 },
   { id: 'audit', label: '审核日志', icon: History },
 ] : [
@@ -60,6 +65,7 @@ const tabs = computed(() => isAdmin.value ? [
   { id: 'rules', label: '替代规则', icon: BookOpen },
   { id: 'residents', label: '重点长者', icon: UsersRound },
   { id: 'videos', label: '小课堂', icon: PlaySquare },
+  { id: 'content', label: '内容库', icon: BookOpen },
 ])
 const kpis = computed(() => props.state.kpis)
 const residents = computed(() => props.state.residents)
@@ -483,7 +489,7 @@ function refresh() { props.select({}) }
           </section>
         </template>
 
-        <template v-else>
+        <template v-else-if="active === 'videos'">
           <section class="panel">
             <div class="panel-head"><div><span class="section-kicker">事件驱动教育</span><h2 class="panel-title">饮食小课堂</h2>
               <p class="panel-sub">90 秒内、语速慢一档、字幕 1.5 倍；基础层权威存量 + 院内实拍场景层。</p></div>
@@ -506,10 +512,12 @@ function refresh() { props.select({}) }
             </div>
           </section>
         </template>
+        <ContentStudio v-else-if="active === 'content'" :state="state" :ctx="ctx"
+          :busy="busy" :write="write" :notify="notify" />
       </div>
     </div>
 
-    <Sheet v-if="residentSheet" :title="`${residentSheet.name} · 八维档案`" :subtitle="`${residentSheet.room} · ${capabilityNames[residentSheet.capability]} · ${residentSheet.texture_label}`"
+    <Sheet v-if="residentSheet" :title="`${residentSheet.name} · 八维档案`" :subtitle="`${residentSheet.room} · ${capabilityLabel(residentSheet.capability)} · ${residentSheet.texture_label}`"
       wide @close="residentSheet = null">
       <AssessmentForm :resident="residentSheet" :options="state.assessments" :allergens="state.allergens"
         :tags="state.tags" :busy="busy" @save="saveAssessment" />

@@ -670,6 +670,7 @@ export interface State {
   notes: NoteData[]
   rules: RuleData[]
   videos: VideoData[]
+  content: ContentState
   video_prompts: VideoPrompt[]
   myths: { id: string; label: string; video: string; note: string }[]
   quotas: Quota[]
@@ -695,7 +696,178 @@ export interface Context {
   meal: Meal
 }
 
-export type PersonalPage = 'menu' | 'orders' | 'videos' | 'requests' | 'profile'
+export type PersonalPage = 'menu' | 'orders' | 'health' | 'videos' | 'requests' | 'profile'
+
+export interface ArticleBlock {
+  type: 'p' | 'h' | 'list' | 'note'
+  text?: string
+  items?: string[]
+}
+
+export interface ArticleSummary {
+  id: number
+  title: string
+  summary: string
+  category: string
+  category_label: string
+  category_tone: string
+  tags: string[]
+  art: string
+  tone: string
+  read_minutes: number
+  status: string
+  reviewer: string
+  source: string
+  source_id: string
+  published_at: string
+  expires_at: string
+  featured: boolean
+  related_dishes: number[]
+  related_video: string
+  disclaimer: string
+  favorite?: boolean
+  assigned?: boolean
+}
+
+export interface ArticleDetail extends Omit<ArticleSummary, 'related_dishes'> {
+  blocks: ArticleBlock[]
+  source_detail: {
+    id: string; name: string; url: string; license: string; publisher: string; note: string
+  }
+  reviewed_at: string
+  updated_at: string
+  related_dishes: { dish: number; name: string; image: string; category: string; kcal: number }[]
+  video: VideoSummary | null
+}
+
+export interface VideoSummary {
+  id: string
+  title: string
+  summary: string
+  duration: number
+  source_type: string
+  tone: string
+  presenter: string
+  topics: string[]
+}
+
+export interface RecipeTextureVariant {
+  value: string
+  label: string
+  iddsi?: number
+  note: string
+}
+
+export interface RecipeSummary {
+  dish: number
+  name: string
+  category: string
+  image: string
+  tags: string[]
+  kcal: number
+  protein: number
+  sodium: number
+  prep_minutes: number
+  servings: number
+  steps_count: number
+  texture_variants: RecipeTextureVariant[]
+  my?: Evaluation
+}
+
+export interface RecipeDetail {
+  dish: number
+  name: string
+  category: string
+  image: string
+  tags: string[]
+  ingredients: string[]
+  allergens: string[]
+  nutrition: Record<string, number>
+  default_texture: string
+  texture_variants: RecipeTextureVariant[]
+  steps: string[]
+  tips: string[]
+  prep_minutes: number
+  servings: number
+  disclaimer: string
+  safety?: Evaluation
+  in_menu: boolean
+  menu_date: string
+  menu_meal: string
+}
+
+export interface ContentFavoriteItem {
+  kind: 'article' | 'dish' | 'video' | string
+  content_id: string
+  title: string
+  summary: string
+  image?: string
+  art: string
+  tone: string
+  created_at: string
+}
+
+export interface ContentHistoryItem extends ContentFavoriteItem {
+  action: string
+}
+
+export interface ContentAssignment {
+  id: number
+  resident: number
+  kind: 'article' | 'video' | string
+  content_id: string
+  status: string
+  assigned_by: string
+  note: string
+  created_at: string
+  read_at: string
+  title: string
+  summary: string
+  art: string
+  tone: string
+  image: string
+}
+
+export interface ContentCategory {
+  id: string
+  label: string
+  desc: string
+  tone: string
+  art: string
+  count: number
+}
+
+export interface ContentSource {
+  id: string
+  name: string
+  url: string
+  license: string
+  publisher: string
+  note: string
+}
+
+export interface ContentStats {
+  published: number
+  draft: number
+  expired: number
+  recipes: number
+  favorites: number
+  history: number
+  assignments: number
+}
+
+export interface ContentState {
+  categories: ContentCategory[]
+  knowledge: ArticleSummary[]
+  recipes: RecipeSummary[]
+  featured: number | null
+  favorites: ContentFavoriteItem[]
+  history: ContentHistoryItem[]
+  assignments: ContentAssignment[]
+  review_queue: ArticleSummary[]
+  sources: ContentSource[]
+  stats: ContentStats
+}
 
 export type WriteAction = (
   path: string,

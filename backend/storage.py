@@ -35,6 +35,8 @@ TABLES = {
     "residents", "events", "menus", "orders", "specials", "feedback", "favorites",
     "searches", "requests", "adjustments", "outreach", "quotas", "video_events",
     "family_inputs", "rules", "notes", "settings", "audit", "inventory",
+    "knowledge_articles", "content_favorites", "content_history",
+    "content_assignments", "content_sources",
 }
 
 SCHEMA = """
@@ -115,6 +117,28 @@ CREATE TABLE IF NOT EXISTS audit (
 CREATE TABLE IF NOT EXISTS inventory (
     date TEXT, meal TEXT, dish INTEGER, data TEXT NOT NULL, PRIMARY KEY(date, meal, dish)
 );
+CREATE TABLE IF NOT EXISTS knowledge_articles (
+    id INTEGER PRIMARY KEY, status TEXT, category TEXT, created_at TEXT, data TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS articles_status ON knowledge_articles(status, category);
+CREATE TABLE IF NOT EXISTS content_favorites (
+    resident INTEGER, kind TEXT, content_id TEXT, created_at TEXT,
+    PRIMARY KEY(resident, kind, content_id)
+);
+CREATE TABLE IF NOT EXISTS content_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, resident INTEGER, kind TEXT, content_id TEXT,
+    action TEXT, created_at TEXT, data TEXT
+);
+CREATE INDEX IF NOT EXISTS content_history_resident ON content_history(resident, created_at);
+CREATE TABLE IF NOT EXISTS content_assignments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, resident INTEGER, kind TEXT, content_id TEXT,
+    status TEXT, created_at TEXT, data TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS content_assignment_unique
+    ON content_assignments(resident, kind, content_id);
+CREATE TABLE IF NOT EXISTS content_sources (
+    id TEXT PRIMARY KEY, data TEXT NOT NULL
+);
 """
 
 
@@ -150,6 +174,9 @@ def initialize(path: str | Path, *, seed: bool = True) -> None:
         if seed and not db.execute("SELECT 1 FROM residents LIMIT 1").fetchone():
             from .seed import seed as seed_database
             seed_database(db)
+        if seed and not db.execute("SELECT 1 FROM knowledge_articles LIMIT 1").fetchone():
+            from .seed import seed_content
+            seed_content(db)
 
 
 def _table(name: str) -> str:
@@ -698,6 +725,110 @@ def get_inventory(db: sqlite3.Connection, day: str, meal: str) -> list[dict[str,
 def save_inventory(db: sqlite3.Connection, item: dict[str, Any]) -> dict[str, Any]:
     upsert(db, "inventory", item, ("date", "meal", "dish"), ("date", "meal", "dish"))
     return item
+
+
+def get_articles(db: sqlite3.Connection, statuses: Iterable[str] | None = None) -> list[dict[str, Any]]:
+    where, args = "", ()
+    if statuses:
+        statuses = list(statuses)
+        where = "status IN (" + ",".join("?" * len(statuses)) + ")"
+        args = tuple(statuses)
+    return fetch(db, "knowledge_articles", where=where, args=args, order="id")
+
+
+def get_article(db: sqlite3.Connection, article_id: int) -> dict[str, Any] | None:
+    rows = fetch(db, "knowledge_articles", where="id=?", args=(article_id,))
+    return rows[0] if rows else None
+
+
+def save_article(db: sqlite3.Connection, article: dict[str, Any]) -> dict[str, Any]:
+    upsert(db, "knowledge_articles", article,
+           ("id", "status", "category", "created_at"), ("id",))
+    return article
+
+
+def get_content_sources(db: sqlite3.Connection) -> list[dict[str, Any]]:
+    return fetch(db, "content_sources", order="id")
+
+
+def save_content_source(db: sqlite3.Connection, source: dict[str, Any]) -> dict[str, Any]:
+    upsert(db, "content_sources", source, ("id",), ("id",))
+    return source
+
+
+def get_content_favorites(db: sqlite3.Connection, resident: int) -> list[dict[str, Any]]:
+    rows = db.execute(
+        "SELECT resident, kind, content_id, created_at FROM content_favorites "
+        "WHERE resident=? ORDER BY created_at DESC", (resident,)).fetchall()
+    return [dict(row) for row in rows]
+
+
+def is_content_favorite(db: sqlite3.Connection, resident: int, kind: str, content_id: str) -> bool:
+    return bool(db.execute(
+        "SELECT 1 FROM content_favorites WHERE resident=? AND kind=? AND content_id=?",
+        (resident, kind, str(content_id))).fetchone())
+
+
+def toggle_content_favorite(db: sqlite3.Connection, resident: int, kind: str,
+                            content_id: str, active: bool) -> None:
+    if active:
+        db.execute("INSERT OR IGNORE INTO content_favorites VALUES(?,?,?,?)",
+                   (resident, kind, str(content_id), now().isoformat()))
+    else:
+        db.execute("DELETE FROM content_favorites WHERE resident=? AND kind=? AND content_id=?",
+                   (resident, kind, str(content_id)))
+
+
+def add_content_history(db: sqlite3.Connection, resident: int, kind: str, content_id: str,
+                        action: str = "view", meta: dict[str, Any] | None = None) -> dict[str, Any]:
+    data = {"resident": resident, "kind": kind, "content_id": str(content_id),
+            "action": action, "created_at": now().isoformat(), **(meta or {})}
+    return insert(db, "content_history", data,
+                  ("resident", "kind", "content_id", "action", "created_at"))
+
+
+def get_content_history(db: sqlite3.Connection, resident: int,
+                        limit: int = 30) -> list[dict[str, Any]]:
+    return fetch(db, "content_history", where="resident=?", args=(resident,),
+                 order="created_at DESC, id DESC", limit=limit)
+
+
+def get_content_assignments(db: sqlite3.Connection, resident: int | None = None,
+                            statuses: Iterable[str] | None = None) -> list[dict[str, Any]]:
+    where, args = [], []
+    if resident is not None:
+        where.append("resident=?")
+        args.append(resident)
+    if statuses:
+        statuses = list(statuses)
+        where.append("status IN (" + ",".join("?" * len(statuses)) + ")")
+        args.extend(statuses)
+    return fetch(db, "content_assignments", where=" AND ".join(where), args=args,
+                 order="created_at DESC, id DESC")
+
+
+def get_content_assignment(db: sqlite3.Connection, assignment_id: int) -> dict[str, Any] | None:
+    rows = fetch(db, "content_assignments", where="id=?", args=(assignment_id,))
+    return rows[0] if rows else None
+
+
+def save_content_assignment(db: sqlite3.Connection, assignment: dict[str, Any]) -> dict[str, Any]:
+    if assignment.get("id"):
+        db.execute("UPDATE content_assignments SET status=?, data=? WHERE id=?",
+                   (assignment["status"], pack(assignment), assignment["id"]))
+        return assignment
+    existing = db.execute(
+        "SELECT id, data FROM content_assignments WHERE resident=? AND kind=? AND content_id=?",
+        (assignment["resident"], assignment["kind"], str(assignment["content_id"]))).fetchone()
+    if existing:
+        data = json.loads(existing["data"])
+        data.update(assignment)
+        data["id"] = existing["id"]
+        db.execute("UPDATE content_assignments SET status=?, data=? WHERE id=?",
+                   (data["status"], pack(data), existing["id"]))
+        return data
+    return insert(db, "content_assignments", assignment,
+                  ("resident", "kind", "content_id", "status", "created_at"))
 
 
 def days_between(start: str, end: str) -> int:

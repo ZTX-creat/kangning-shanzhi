@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from . import safety, storage
+from . import health_content, safety, storage
 from .content import VIDEOS
 from .domain import CATALOG, DIET_TYPES, TEXTURES, care_unit, now, today
 
@@ -509,12 +509,12 @@ def seed(db) -> None:
             "created_at": (NOW - timedelta(hours=2)).isoformat(),
         })
 
-    # Elastic quotas: pre-approved by care, one used last week.
+    # Elastic quotas: exactly one available in the target week, plus one used
+    # historical row. Keeping this independent of "today" avoids a week-boundary
+    # flake when the demo is seeded on a Sunday/Monday.
     for rid in (2, 8, 10):
         storage.grant_quota(db, rid, "diabetes", granted_by="护理主管 刘敏",
-                            note="本周一次中高升糖菜品，需护理确认")
-        storage.grant_quota(db, rid, "diabetes", granted_by="护理主管 刘敏",
-                            note="下周一次中高升糖菜品，需护理确认", day=D1)
+                            note="本周一次中高升糖菜品，需护理确认", day=D1)
     storage.insert(db, "quotas", {
         "resident": 8, "diet": "diabetes", "week": storage.week_key(D0 - timedelta(days=7)),
         "status": "used", "granted_by": "护理主管 刘敏",
@@ -608,5 +608,72 @@ def seed(db) -> None:
         data["created_at"] = (NOW - timedelta(hours=hours)).isoformat()
         db.execute("UPDATE audit SET created_at=?, data=? WHERE id=?",
                    (data["created_at"], storage.pack(data), row["id"]))
+
+    seed_content(db)
+
+
+def seed_content(db) -> None:
+    """Seed the reviewed knowledge library independently of the meal census."""
+    if db.execute("SELECT 1 FROM knowledge_articles LIMIT 1").fetchone():
+        return
+
+    for source in health_content.CONTENT_SOURCES:
+        storage.save_content_source(db, dict(source))
+
+    for article in health_content.ARTICLES:
+        item = dict(article)
+        days = int(item.pop("days_ago", 30))
+        status = item.get("status", "draft")
+        if status == "published":
+            item["published_at"] = (NOW - timedelta(days=days)).isoformat()
+            item["expires_at"] = (NOW + timedelta(days=365)).isoformat()
+        elif status == "expired":
+            item["published_at"] = (NOW - timedelta(days=400)).isoformat()
+            item["expires_at"] = (NOW - timedelta(days=10)).isoformat()
+        else:
+            item["published_at"] = ""
+            item["expires_at"] = ""
+        item["reviewed_at"] = item["published_at"]
+        item["updated_at"] = (NOW - timedelta(days=max(0, days - 2))).isoformat()
+        item["created_at"] = (NOW - timedelta(days=days + 3)).isoformat()
+        storage.save_article(db, item)
+
+    assignments = [
+        (1, "article", "4", "read", 3),
+        (1, "article", "1", "assigned", 1),
+        (3, "article", "7", "assigned", 2),
+        (10, "article", "9", "read", 4),
+        (12, "article", "14", "assigned", 2),
+    ]
+    for resident_id, kind, content_id, status, days in assignments:
+        item = {
+            "resident": resident_id, "kind": kind, "content_id": content_id,
+            "status": status, "assigned_by": "护理主管 刘敏",
+            "note": "按近期评估推送" if status == "assigned" else "长者已阅读",
+            "created_at": (NOW - timedelta(days=days)).isoformat(),
+            "read_at": (NOW - timedelta(days=max(0, days - 1))).isoformat()
+            if status == "read" else "",
+        }
+        storage.save_content_assignment(db, item)
+
+    favorites = [
+        (1, "article", "4"), (1, "dish", "1"), (1, "video", "vitamin-in-meal"),
+        (3, "article", "7"), (10, "article", "9"), (12, "dish", "23"),
+    ]
+    for resident_id, kind, content_id in favorites:
+        storage.toggle_content_favorite(db, resident_id, kind, content_id, True)
+
+    history = [
+        (1, "article", "4", "read"), (1, "dish", "1", "view"),
+        (1, "video", "vitamin-in-meal", "complete"), (3, "article", "7", "view"),
+        (10, "article", "9", "read"), (12, "dish", "23", "view"),
+    ]
+    for resident_id, kind, content_id, action in history:
+        storage.add_content_history(db, resident_id, kind, content_id, action)
+
+    storage.log(db, "营养师 陈静", "发布健康知识", {
+        "count": sum(1 for article in health_content.ARTICLES if article["status"] == "published"),
+        "sources": len(health_content.CONTENT_SOURCES),
+    })
 
     db.commit()

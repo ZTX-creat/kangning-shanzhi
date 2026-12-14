@@ -13,7 +13,7 @@ from typing import Any, Iterable
 
 from fastapi import HTTPException
 
-from . import recommender, safety, storage
+from . import content_service, recommender, safety, storage
 from .content import MYTHS, TRIGGER_LABELS, VIDEOS, VIDEO_BY_ID
 from .domain import (
     ALLERGENS, ASSESSMENT_OPTIONS, CAPABILITIES, CATALOG, CATALOG_VERSION,
@@ -753,6 +753,8 @@ def build_state(db, *, role: str, resident_id: int, day: Date, meal: str) -> dic
         "notes": notes,
         "rules": rules_payload,
         "videos": VIDEOS,
+        "content": content_service.build_content_state(
+            db, role=role, resident=resident, day=day),
         "video_prompts": prompts,
         "myths": MYTHS if role in {"care", "dietitian", "admin"} else [],
         "quotas": storage.get_quotas(db, resident_id),

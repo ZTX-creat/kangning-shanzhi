@@ -2,12 +2,13 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import {
   ArrowLeftRight, BookHeart, CalendarDays, Check, ChevronDown, CircleAlert, ClipboardList,
-  ChefHat, HeartHandshake, Leaf, LoaderCircle, MessageSquareHeart, PlaySquare, RefreshCw,
+  ChefHat, HeartHandshake, HeartPulse, Leaf, LoaderCircle, MessageSquareHeart, PlaySquare, RefreshCw,
   Settings2, Sparkles, Type, UserRound, UsersRound, Utensils, Volume2, VolumeX,
 } from 'lucide-vue-next'
 import Sheet from './components/Sheet.vue'
 import VideoPlayer from './components/VideoPlayer.vue'
 import PersonalView from './views/PersonalView.vue'
+import HealthHubView from './views/HealthHubView.vue'
 import CareView from './views/CareView.vue'
 import KitchenView from './views/KitchenView.vue'
 import GovernanceView from './views/GovernanceView.vue'
@@ -80,6 +81,7 @@ const roleTabs = [
 const personalTabs = [
   { id: 'menu', label: '选餐', icon: Utensils },
   { id: 'orders', label: '餐单', icon: ClipboardList },
+  { id: 'health', label: '健康', icon: HeartPulse },
   { id: 'videos', label: '小课堂', icon: PlaySquare },
   { id: 'requests', label: '心愿', icon: MessageSquareHeart },
   { id: 'profile', label: '档案', icon: BookHeart },
@@ -201,6 +203,9 @@ function readPage() {
     orders: s.order
       ? `您已订${s.order.dishes.map(d => d.name).join('、')}，状态${s.order.status_label}。`
       : '您还没有订这一餐。',
+    health: s.content.stats.published
+      ? `健康专区有${s.content.stats.published}篇已审核知识，${s.content.stats.recipes}道菜谱可查做法和安全适配。`
+      : '健康专区暂时没有已审核内容。',
     videos: s.video_prompts.length
       ? `护理为您推荐${s.video_prompts[0].video.title}。`
       : '小课堂里有营养和吞咽照护的短视频。',
@@ -297,7 +302,10 @@ onBeforeUnmount(() => {
       </div>
 
       <template v-if="state">
-        <PersonalView v-if="personal" :state="state" :ctx="ctx" :page="page" :busy="busy"
+        <HealthHubView v-if="personal && page === 'health'" :state="state" :ctx="ctx" :busy="busy"
+          :write="write" :notify="notify" :speak="announce"
+          @open-video="openVideo" @navigate="go" />
+        <PersonalView v-else-if="personal" :state="state" :ctx="ctx" :page="page" :busy="busy"
           :write="write" :search="search" :select="select" :notify="notify" :speak="announce"
           @open-video="openVideo" @navigate="go" />
         <CareView v-else-if="role === 'care'" :state="state" :ctx="ctx" :busy="busy"

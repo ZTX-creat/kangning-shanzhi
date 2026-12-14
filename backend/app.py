@@ -12,7 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
-from . import service, storage
+from . import content_service, service, storage
 from .domain import CATALOG, MEALS, now, today
 
 DIR = Path(__file__).resolve().parent
@@ -229,6 +229,32 @@ class SettingsBody(Action):
     menu: dict | None = None
 
 
+class ContentFavorite(Action):
+    kind: Literal["article", "dish", "video"]
+    content_id: str = Field(min_length=1, max_length=80)
+    active: bool
+
+
+class ContentView(Action):
+    kind: Literal["article", "dish", "video"]
+    content_id: str = Field(min_length=1, max_length=80)
+    action: Literal["view", "read", "complete"] = "view"
+
+
+class ContentAssign(Action):
+    kind: Literal["article", "video"]
+    content_id: str = Field(min_length=1, max_length=80)
+    note: str = Field(default="", max_length=120)
+
+
+class ContentStatus(Action):
+    status: Literal["assigned", "read", "completed", "dismissed"]
+
+
+class ContentReview(Action):
+    status: Literal["published", "draft", "expired"]
+
+
 def create_app(database: str | Path | None = None) -> FastAPI:
     path = database or os.getenv("KANGNING_DB") or os.getenv("SHANZHI_DB") or DEFAULT_DB
 
@@ -253,7 +279,7 @@ def create_app(database: str | Path | None = None) -> FastAPI:
 
     @api.get("/api/health")
     def health():
-        return {"ok": True, "app": "康宁膳知", "version": "1.0.0", "now": now().isoformat(),
+        return {"ok": True, "app": "康宁膳知", "version": "1.1.0", "now": now().isoformat(),
                 "today": today().isoformat(), "catalog": len(CATALOG)}
 
     @api.get("/api/state")
@@ -318,6 +344,7 @@ def create_app(database: str | Path | None = None) -> FastAPI:
         with action(body, "elder", "care") as (db, resident):
             service.require(body.dish in CATALOG, "菜品不存在", 404)
             storage.toggle_favorite(db, resident["id"], body.dish, body.active)
+            storage.toggle_content_favorite(db, resident["id"], "dish", str(body.dish), body.active)
             if body.active and resident.get("capability") == "autonomous":
                 storage.add_event(db, resident["id"], body.dish, "favorite", 4.0,
                                   meta={"source": "elder"})
@@ -481,6 +508,86 @@ def create_app(database: str | Path | None = None) -> FastAPI:
         with action(body, "care", "dietitian", "admin") as (db, resident):
             return service.complete_note(db, note_id=note_id, role=body.role,
                                          actor_resident=resident["id"])
+
+    @api.get("/api/content/article/{article_id}")
+    def content_article(article_id: int, role: Role = "elder", resident: int = 1):
+        with storage.session(path) as db:
+            service.resident_or_404(db, resident)
+            try:
+                return content_service.article_detail(db, article_id, role, resident)
+            except ValueError as error:
+                raise HTTPException(status_code=404, detail=str(error)) from error
+
+    @api.get("/api/content/recipe/{dish_id}")
+    def content_recipe(dish_id: int, role: Role = "elder", resident: int = 1,
+                       date: Date | None = None, meal: Meal = "lunch"):
+        day = date or today() + timedelta(days=1)
+        with storage.session(path) as db:
+            resident_row = service.resident_or_404(db, resident)
+            try:
+                return content_service.recipe_detail(db, dish_id, role, resident_row, day, meal)
+            except ValueError as error:
+                raise HTTPException(status_code=404, detail=str(error)) from error
+
+    @api.get("/api/content/search")
+    def content_search(q: str = "", role: Role = "elder", resident: int = 1,
+                       date: Date | None = None):
+        day = date or today() + timedelta(days=1)
+        with storage.session(path) as db:
+            resident_row = service.resident_or_404(db, resident)
+            if role == "kitchen":
+                return {"query": q, "articles": [], "recipes": [], "videos": []}
+            return content_service.search_content(db, q, role, resident_row, day)
+
+    @api.post("/api/content/favorite")
+    def content_favorite(body: ContentFavorite):
+        with action(body, "elder", "family", "care", "dietitian", "admin") as (db, resident):
+            try:
+                return content_service.toggle_favorite(
+                    db, resident=resident, role=body.role, kind=body.kind,
+                    content_id=body.content_id, active=body.active)
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @api.post("/api/content/view")
+    def content_view(body: ContentView):
+        with action(body, "elder", "family", "care", "dietitian", "admin") as (db, resident):
+            try:
+                return content_service.record_view(
+                    db, resident=resident, role=body.role, kind=body.kind,
+                    content_id=body.content_id, action=body.action)
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @api.post("/api/content/assign")
+    def content_assign(body: ContentAssign):
+        with action(body, "care", "dietitian", "admin") as (db, resident):
+            try:
+                return content_service.assign_content(
+                    db, resident=resident, role=body.role, kind=body.kind,
+                    content_id=body.content_id, note=body.note)
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @api.post("/api/content/assignments/{assignment_id}/status")
+    def content_assignment_status(assignment_id: int, body: ContentStatus):
+        with action(body, "elder", "family", "care", "dietitian", "admin") as (db, resident):
+            try:
+                return content_service.set_assignment_status(
+                    db, resident=resident, role=body.role, assignment_id=assignment_id,
+                    status=body.status)
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @api.post("/api/content/article/{article_id}/review")
+    def content_review(article_id: int, body: ContentReview):
+        with action(body, "dietitian", "admin") as (db, resident):
+            try:
+                return content_service.review_article(
+                    db, role=body.role, actor_resident=resident["id"],
+                    article_id=article_id, status=body.status)
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
 
     @api.post("/api/settings")
     def settings(body: SettingsBody):
