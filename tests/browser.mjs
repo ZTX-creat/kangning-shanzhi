@@ -160,6 +160,15 @@ try {
   assert.equal(state.order.items.length, 1)
   await shot('elder-ordered', 1440, 950)
 
+  await switchRole('家属端')
+  await page.getByText(/家属协同入口/).first().waitFor()
+  await page.locator('.family-guide').waitFor()
+  assert.equal(await page.locator('.dish-card').first().getByText('护理代选', { exact: true }).count(), 0)
+  assert.ok(await page.locator('.dish-card').first().getByRole('button', { name: '提交偏好' }).count() >= 1)
+  assert.equal(await page.locator('.dish-card').first().getByRole('button', { name: '加入', exact: true }).count(), 0)
+  assert.equal(await page.locator('.dish-card').first().locator('.fav').count(), 0)
+  await shot('family-menu', 1440, 950)
+
   await switchRole('护理端')
   await text('护理工作台')
   await shot('care-overview', 1440, 950)

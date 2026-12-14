@@ -126,6 +126,8 @@ async function select(patch: Partial<Context>) {
   if (patch.role && patch.role !== previousRole) {
     page.value = 'menu'
     stopSpeech()
+    toast.value = ''
+    window.clearTimeout(toastTimer)
   }
   if (patch.resident && patch.resident !== previousResident && personal.value) page.value = 'menu'
   dialog.value = ''

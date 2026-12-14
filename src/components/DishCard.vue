@@ -12,7 +12,11 @@ const props = withDefaults(defineProps<{
   favorite?: boolean
   busy?: boolean
   readonly?: boolean
-}>(), { mode: 'personal', selected: false, favorite: false, busy: false, readonly: false })
+  wantLabel?: string
+  audience?: 'self' | 'family'
+  showFavorite?: boolean
+}>(), { mode: 'personal', selected: false, favorite: false, busy: false, readonly: false,
+  audience: 'self', showFavorite: true })
 
 const emit = defineEmits<{
   add: [id: number]
@@ -34,13 +38,14 @@ const tone = computed(() => {
   return 'muted'
 })
 const statusText = computed(() => {
-  if (status.value === 'allowed') return '适合您'
+  const family = props.audience === 'family'
+  if (status.value === 'allowed') return family ? '适合长者' : '适合您'
   if (status.value === 'modified') {
     if (evaluation.value?.modification) return `需做${evaluation.value.texture_label}`
-    return '需调整口味/份量'
+    return family ? '长者需调整口味/份量' : '需调整口味/份量'
   }
   if (status.value === 'quota') return '需护理确认配额'
-  if (status.value === 'excluded') return '不适合您'
+  if (status.value === 'excluded') return family ? '不适合长者' : '不适合您'
   return '供餐审核'
 })
 const reason = computed(() => {
@@ -94,7 +99,7 @@ function add() {
           <h3>{{ dish.name }}</h3>
           <p class="dish-cat">{{ dish.category }} · {{ dish.texture_label || '' }}<span v-if="textureText"> · 改{{ textureText }}</span></p>
         </div>
-        <button v-if="mode === 'personal'" class="icon-btn fav" :class="{ active: favorite }"
+        <button v-if="mode === 'personal' && showFavorite" class="icon-btn fav" :class="{ active: favorite }"
           :aria-label="favorite ? '取消收藏' + dish.name : '收藏' + dish.name" :disabled="busy"
           @click="emit('favorite', dish.id)">
           <Heart :size="18" :fill="favorite ? 'currentColor' : 'none'" />
@@ -118,8 +123,7 @@ function add() {
       <div class="dish-actions">
         <template v-if="mode === 'personal'">
           <template v-if="readonly">
-            <span class="chip muted">护理代选</span>
-            <button class="btn tiny coral" :disabled="busy" @click="emit('want', dish)">想吃这个</button>
+            <button class="btn tiny coral" :disabled="busy" @click="emit('want', dish)">{{ wantLabel || '想吃这个' }}</button>
             <button class="btn tiny ghost" @click="emit('detail', dish)"><Info :size="14" />详情</button>
           </template>
           <template v-else>

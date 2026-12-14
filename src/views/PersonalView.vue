@@ -31,6 +31,7 @@ const resident = computed(() => props.state.resident)
 const capability = computed(() => resident.value.capability)
 const isProxy = computed(() => capability.value === 'proxy')
 const isFamily = computed(() => props.state.role === 'family')
+const requestSource = computed(() => isFamily.value ? 'family' : 'elder')
 const canOrder = computed(() => !isProxy.value && !isFamily.value)
 const menuDishes = computed<MenuDish[]>(() => props.state.menu.dishes || [])
 const dishLookup = computed(() => new Map(menuDishes.value.map(dish => [dish.id, dish])))
@@ -138,10 +139,20 @@ const searchTierText = computed(() => {
 })
 
 watch(trayKey, restoreTray, { immediate: true })
+watch([isFamily, isProxy], () => {
+  if (isFamily.value || isProxy.value) {
+    selected.value = []
+    trayOpen.value = false
+  }
+})
 watch(selected, () => {
   localStorage.setItem(trayKey.value, JSON.stringify(selected.value))
 }, { deep: true })
 watch(() => props.state.order, order => {
+  if (isFamily.value || isProxy.value) {
+    selected.value = []
+    return
+  }
   if (order && ['pending', 'confirmed'].includes(order.status)) {
     selected.value = order.items.map(item => item.dish).filter(id => dishLookup.value.has(id))
   }
@@ -273,10 +284,10 @@ function requestFromSearch(match: SearchMatch | null) {
       date: props.state.date, meal: props.state.meal, text: `想吃${match.dish.name}`,
       desired: match.dish.name, category: match.dish.category,
       reason: match.evaluation.hard_reasons[0]?.detail || '菜单内没有或需要改良',
-      alternatives: [], source: 'elder',
+      alternatives: [], source: requestSource.value,
     }, '已提交给配餐端，会有人回复您')
   }
-  props.write('/request', { ...draft, source: 'elder' }, '已提交加菜请求，配餐端会回复').then(result => {
+  props.write('/request', { ...draft, source: requestSource.value }, '已提交加菜请求，配餐端会回复').then(result => {
     if (result) searchOpen.value = false
   })
 }
@@ -285,7 +296,7 @@ function requestQuota(match: SearchMatch) {
     date: props.state.date, meal: props.state.meal,
     text: `想申请弹性配额：${match.dish.name}`, desired: match.dish.name,
     category: match.dish.category, reason: '本人希望吃这道菜，请护理确认配额',
-    alternatives: [], source: 'elder',
+    alternatives: [], source: requestSource.value,
   }, '已提交护理确认，不会自动下单')
   searchOpen.value = false
 }
@@ -359,7 +370,7 @@ function submitWish() {
   if (!text) return props.notify('请写下想吃的菜')
   props.write('/request', {
     date: props.state.date, meal: props.state.meal, text, desired: text,
-    category: '其他', reason: '长者主动表达想吃', alternatives: [], source: 'elder',
+    category: '其他', reason: '长者主动表达想吃', alternatives: [], source: requestSource.value,
   }, '已提交，配餐端会回复您').then(result => {
     if (result) wishText.value = ''
   })
@@ -426,7 +437,7 @@ function voiceSearch() {
     <section v-if="page === 'menu'" class="hero personal-hero">
       <div class="hero-copy">
         <div class="hero-eyebrow"><CalendarDays :size="15" />{{ dateLabel() }} · {{ mealNames[state.meal as keyof typeof mealNames] }} {{ mealTime() }}</div>
-        <h1>{{ resident.nickname }}，您好！</h1>
+        <h1>{{ isFamily ? `${resident.nickname}的家属，您好！` : `${resident.nickname}，您好！` }}</h1>
         <p>{{ isProxy ? '护理已为您建立膳食档案。您可以告诉护理想吃什么，也可以看看明天的菜单。' :
           isFamily ? '这里是家属协同入口，可提交长者口味信息、查看餐单与护理回复。' :
           '明天想吃什么？菜单里有适合您的，也有需要改良的。点菜、说话、搜索都可以。' }}</p>
@@ -449,7 +460,9 @@ function voiceSearch() {
       <div class="hero-art" aria-hidden="true">
         <div class="hero-plate">
           <Utensils :size="44" />
-          <span>{{ selected.length || existingOrder?.items.length || 0 }} 道已选</span>
+          <span v-if="isFamily">家属查看</span>
+          <span v-else-if="isProxy">护理代选</span>
+          <span v-else>{{ selected.length || existingOrder?.items.length || 0 }} 道已选</span>
         </div>
         <span class="hero-note">按档案过滤 · 仅展示安全候选</span>
       </div>
@@ -515,7 +528,9 @@ function voiceSearch() {
           <div v-else class="dish-grid">
             <DishCard v-for="dish in orderedDishes" :key="dish.id" :dish="dish" mode="personal"
               :selected="selected.includes(dish.id)" :favorite="favorites.has(dish.id)" :busy="busy"
-              :readonly="isProxy || isFamily" @add="addDishById" @remove="removeDish"
+              :readonly="isProxy || isFamily" :want-label="isFamily ? '提交偏好' : '想吃这个'"
+              :audience="isFamily ? 'family' : 'self'" :show-favorite="!isFamily"
+              @add="addDishById" @remove="removeDish"
               @favorite="toggleFavorite" @want="wantDish" @quota="quotaDish" @detail="detailDish = $event" />
           </div>
           <div class="menu-legend">
@@ -527,10 +542,16 @@ function voiceSearch() {
         </div>
 
         <div class="menu-side">
-          <TrayPanel :state="state" :ids="selected" :role="state.role" :capability="capability"
-            :busy="busy" :confirm-label="isProxy ? '请护理代选' : isFamily ? '仅提交偏好' : '确认选餐'"
+          <TrayPanel v-if="canOrder" :state="state" :ids="selected" :role="state.role" :capability="capability"
+            :busy="busy" :confirm-label="isProxy ? '请护理代选' : '确认选餐'"
             :show-auto="canOrder" @remove="removeDish" @clear="clearTray" @auto="autoPick"
             @confirm="openConfirm" />
+          <div v-else class="side-card panel family-guide">
+            <div class="panel-head"><div><span class="section-kicker">{{ isFamily ? '家属协同' : '护理代选档案' }}</span><h3 class="panel-title">不直接下餐单</h3></div></div>
+            <p v-if="isFamily">您可以查看菜单、点“提交偏好”告诉护理想给长者吃什么；餐单由长者或护理确认。</p>
+            <p v-else>本档案由护理代选。您可以查看菜单、点“想吃这个”表达意愿，护理会收到并帮您确认。</p>
+            <button class="btn soft wide" @click="emit('navigate', 'profile')">{{ isFamily ? '去填写偏好' : '查看护理评估' }}</button>
+          </div>
           <div class="side-card panel">
             <div class="panel-head"><div><span class="section-kicker">推荐依据</span><h3 class="panel-title">{{ state.model?.name }}</h3></div><Sparkles :size="18" /></div>
             <p class="small muted">{{ state.model?.scope }}</p>
@@ -550,7 +571,7 @@ function voiceSearch() {
         </div>
       </div>
 
-      <div class="mobile-tray">
+      <div v-if="canOrder" class="mobile-tray">
         <button class="tray-fab" @click="trayOpen = true">
           <span class="tray-fab-count">{{ selected.length }}</span>
           <span>已选 {{ selected.length }} 道 · {{ totals.kcal }} kcal</span>
@@ -761,7 +782,7 @@ function voiceSearch() {
     </template>
 
     <Teleport to="body">
-      <div v-if="trayOpen" class="sheet-backdrop" @click.self="trayOpen = false">
+      <div v-if="trayOpen && canOrder" class="sheet-backdrop" @click.self="trayOpen = false">
         <div class="sheet narrow" role="dialog" aria-modal="true" aria-label="餐盘">
           <header class="sheet-head"><div><h2>我的餐盘</h2><p>{{ dateLabel() }} {{ mealNames[state.meal as keyof typeof mealNames] }}</p></div>
             <button class="icon-btn" aria-label="关闭" @click="trayOpen = false"><X :size="20" /></button>
@@ -990,6 +1011,7 @@ function voiceSearch() {
 .dish-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 12px; }
 .menu-side { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 92px; }
 .side-card { padding: 16px; }
+.family-guide p { color: var(--muted); font-size: 12.5px; line-height: 1.6; margin: 8px 0 12px; }
 .model-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 10px 0; }
 .model-stats span { font-size: 10.5px; color: var(--muted); }
 .model-stats b { display: block; font-size: 17px; color: var(--ink); }
