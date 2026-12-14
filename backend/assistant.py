@@ -99,7 +99,6 @@ def _resident_view(resident: dict[str, Any]) -> dict[str, Any]:
         "chewing": resident.get("chewing"), "swallowing": resident.get("swallowing"),
         "digestion": resident.get("digestion"), "frailty": resident.get("frailty"),
         "weight": resident.get("weight"), "preferences": resident.get("preferences", []),
-        "notes": str(resident.get("notes", ""))[:160],
     }
 
 
