@@ -721,6 +721,9 @@ export interface ArticleSummary {
   reviewer: string
   source: string
   source_id: string
+  external_url?: string
+  source_url?: string
+  body_mode?: string
   published_at: string
   expires_at: string
   featured: boolean
@@ -869,6 +872,7 @@ export interface ContentState {
   review_queue: ArticleSummary[]
   sources: ContentSource[]
   stats: ContentStats
+  import_policy?: { domains: string[]; max_bytes: number; note: string }
 }
 
 export interface AssistantConfig {

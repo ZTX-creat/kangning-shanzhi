@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import {
-  Apple, BookOpen, Brain, ChevronRight, Clock3, Droplets, Drumstick,
+  Apple, BookOpen, Brain, ChevronRight, Clock3, Droplets, Drumstick, ExternalLink,
   FlaskConical, Heart, HeartHandshake, Leaf, LoaderCircle, PlaySquare, Salad, Search, ShieldCheck,
   Soup, Sparkles, Sun, Utensils, Volume2, Wheat, X,
 } from 'lucide-vue-next'
@@ -405,6 +405,7 @@ function openKnowledgeFromSearch(id: number) {
           <b>来源：{{ article.source_detail.name }}</b>
           <p>{{ article.source_detail.note }}</p>
           <p class="tiny-text">审核：{{ article.reviewer }} · {{ article.reviewed_at?.slice(0, 10) }} · 有效期至 {{ article.expires_at?.slice(0, 10) }}</p>
+          <a v-if="article.external_url" :href="article.external_url" target="_blank" rel="noreferrer" class="original-link">阅读官方原文 <ExternalLink :size="12" /></a>
           <p class="tiny-text">{{ article.disclaimer }}</p>
         </div>
       </div>
@@ -537,6 +538,7 @@ function openKnowledgeFromSearch(id: number) {
 .article-video p { font-size: 11.5px; color: #486a7b; }
 .source-box { background: var(--surface-2); border-radius: 10px; padding: 11px; display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--muted); }
 .source-box b { color: var(--ink-soft); }
+.original-link { color: var(--green-deep); display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; }
 .recipe-reader { display: flex; flex-direction: column; gap: 14px; }
 .recipe-reader-head { display: flex; gap: 14px; align-items: flex-start; }
 .recipe-reader-head > img { width: 190px; aspect-ratio: 4/3; object-fit: cover; border-radius: 13px; flex: 0 0 auto; }

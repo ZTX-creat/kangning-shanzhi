@@ -7,7 +7,7 @@ import re
 from datetime import timedelta
 from typing import Any
 
-from . import health_content, safety, storage
+from . import health_content, safety, storage, web_import
 from .content import VIDEO_BY_ID, VIDEOS
 from .domain import CATALOG, TEXTURES, now, today
 
@@ -200,6 +200,7 @@ def build_content_state(db, *, role: str, resident: dict[str, Any], day) -> dict
         "review_queue": review_queue,
         "sources": sources,
         "stats": stats,
+        "import_policy": web_import.policy() if role in {"dietitian", "admin"} else None,
     }
 
 

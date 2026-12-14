@@ -90,6 +90,7 @@ type State = {
     featured: number | null; favorites: ContentFavorite[]; history: ContentHistory[];
     assignments: ContentAssignment[]; review_queue: ArticleSummary[];
     sources: ContentSource[]; stats: ContentStats;
+    import_policy?: { domains: string[]; max_bytes: number; note: string } | null;
   };
   assistant: { configured: boolean; base_url: string; model: string; has_key: boolean };
   care_messages_unread: number;
@@ -166,6 +167,7 @@ type State = {
 | `/content/assign` | `kind:article|video,content_id,note` | care,dietitian,admin | 推送已发布内容；草稿不可推送 |
 | `/content/assignments/{id}/status` | `status:assigned|read|completed|dismissed` | elder,family,care,dietitian,admin | 更新阅读状态；个人只能改自己的 |
 | `/content/article/{id}/review` | `status:published|draft|expired` | dietitian,admin | 审核发布、转草稿、下线；写审计 |
+| `/content/import-url` | `url,category` | dietitian,admin | 仅官方 HTTPS 白名单；抓取摘要/摘录生成 draft；重复链接返回 existing |
 
 **不提供** `/content/medication`、`/content/interaction`、条码或用药查询接口。
 

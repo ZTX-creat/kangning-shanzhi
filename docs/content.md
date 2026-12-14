@@ -53,6 +53,21 @@
 - 所有文章带“非临床建议”声明；涉及疾病、吞咽、肾病等内容必须由机构专业人员复核；
 - 推送只允许已发布文章/视频，推送与阅读状态写入审计日志。
 
+### 官方链接导入（A1）
+
+管理端/营养师在「内容库」粘贴官方链接后，系统只抓取标题、摘要和短摘录，生成 `draft`，不会直接给老人看。
+
+- 只允许 HTTPS，域名白名单：`nhc.gov.cn`、`cnsoc.org`、`chinacdc.cn`、`cncaprc.gov.cn`、`lndx.edu.cn`（含子域名）；
+- 解析到内网/回环/保留地址的链接直接拒绝，防 SSRF；
+- 只保存摘要/短摘录 + 原文链接，不复制全文；页面过大、非 HTML、重定向过多会拒绝；
+- 同一 canonical URL 重复导入会返回已有文章，不重复建草稿；
+- 导入内容标记为“官方来源/摘要导入”，必须审核后才能发布；
+- 文章详情显示“阅读官方原文”，原文链接只做外链，不嵌入未知页面。
+
+> 如果提示“解析到非公网地址”，通常是本机 DNS/加速器把官方域名映射到了保留地址。请在正常网络或配置可信公共 DNS 后重试；不要为了导入而关闭 SSRF 校验。
+
+![管理端 · 官方链接导入](screenshots/content-import.jpg)
+
 ## 4. API
 
 ```text
@@ -64,6 +79,7 @@ POST /api/content/view            {role,resident,kind,content_id,action}
 POST /api/content/assign          {role,resident,kind,content_id,note}
 POST /api/content/assignments/{id}/status  {role,resident,status}
 POST /api/content/article/{id}/review      {role,resident,status}
+POST /api/content/import-url               {role,resident,url,category}
 ```
 
 `/api/state` 增加 `content` 字段，但只返回文章摘要、菜谱摘要、收藏/历史/推送摘要；正文和做法通过详情接口懒加载。
@@ -77,6 +93,7 @@ POST /api/content/article/{id}/review      {role,resident,status}
 - 菜谱安全校验与配餐端无临床字段；
 - 收藏/历史/阅读回写推送；
 - 护理推送、草稿不可推送、营养师审核发布；
+- 官方域名/SSRF 拦截、导入草稿、重复链接、发布后可见；
 - 配餐端权限、内容搜索范围。
 
 运行：
@@ -92,3 +109,4 @@ python -B -m unittest tests.test_content -v
 - 内容只代表演示数据，不宣称健康效果；
 - 不包含药品查询、用药建议、条码或药物-食物相互作用；
 - 外部内容接入前必须确认许可、来源和审核人。
+- 官方链接导入不是通用爬虫：不绕过登录/付费墙，不自动发布，不复制全文；正式上线前需由法务/机构确认转载与引用范围。

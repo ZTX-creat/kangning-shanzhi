@@ -12,7 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
-from . import assistant, care_messages, content_service, service, storage
+from . import assistant, care_messages, content_service, service, storage, web_import
 from .domain import CATALOG, MEALS, now, today
 
 DIR = Path(__file__).resolve().parent
@@ -270,6 +270,11 @@ class CareMessageBody(Action):
     text: str = Field(min_length=1, max_length=300)
 
 
+class WebImportBody(Action):
+    url: str = Field(min_length=8, max_length=1000)
+    category: str = Field(default="nutrition", max_length=30)
+
+
 def create_app(database: str | Path | None = None) -> FastAPI:
     path = database or os.getenv("KANGNING_DB") or os.getenv("SHANZHI_DB") or DEFAULT_DB
 
@@ -294,7 +299,7 @@ def create_app(database: str | Path | None = None) -> FastAPI:
 
     @api.get("/api/health")
     def health():
-        return {"ok": True, "app": "康宁膳知", "version": "1.2.0", "now": now().isoformat(),
+        return {"ok": True, "app": "康宁膳知", "version": "1.3.0", "now": now().isoformat(),
                 "today": today().isoformat(), "catalog": len(CATALOG)}
 
     @api.get("/api/state")
@@ -601,6 +606,15 @@ def create_app(database: str | Path | None = None) -> FastAPI:
                 return content_service.review_article(
                     db, role=body.role, actor_resident=resident["id"],
                     article_id=article_id, status=body.status)
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @api.post("/api/content/import-url")
+    def content_import_url(body: WebImportBody):
+        with action(body, "dietitian", "admin") as (db, resident):
+            try:
+                return web_import.import_url(
+                    db, role=body.role, url=body.url, category=body.category)
             except ValueError as error:
                 raise HTTPException(status_code=422, detail=str(error)) from error
 

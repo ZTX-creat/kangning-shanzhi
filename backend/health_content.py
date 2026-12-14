@@ -344,6 +344,8 @@ def article_summary(article: dict[str, Any], *, status: str | None = None) -> di
         "read_minutes": article.get("read_minutes", 3), "status": effective,
         "reviewer": article.get("reviewer", ""), "source": source_for(article).get("name", ""),
         "source_id": article.get("source"), "published_at": article.get("published_at", ""),
+        "external_url": article.get("external_url", ""), "source_url": article.get("source_url", ""),
+        "body_mode": article.get("body_mode", "full"),
         "expires_at": article.get("expires_at", ""), "featured": bool(article.get("featured")),
         "related_dishes": article.get("related_dishes", []),
         "related_video": article.get("related_video", ""),

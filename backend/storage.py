@@ -38,6 +38,7 @@ TABLES = {
     "knowledge_articles", "content_favorites", "content_history",
     "content_assignments", "content_sources",
     "assistant_messages", "assistant_feedback", "care_messages",
+    "web_imports",
 }
 
 SCHEMA = """
@@ -156,6 +157,11 @@ CREATE TABLE IF NOT EXISTS care_messages (
 );
 CREATE INDEX IF NOT EXISTS care_messages_resident
     ON care_messages(resident, created_at);
+CREATE TABLE IF NOT EXISTS web_imports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT, domain TEXT, article_id INTEGER,
+    status TEXT, created_at TEXT, data TEXT
+);
+CREATE INDEX IF NOT EXISTS web_imports_created ON web_imports(created_at);
 """
 
 
@@ -917,6 +923,15 @@ def care_unread_count(db: sqlite3.Connection, resident: int, viewer: str) -> int
         if data.get("author_role") != viewer and viewer not in (data.get("read_by") or []):
             count += 1
     return count
+
+
+def add_web_import(db: sqlite3.Connection, item: dict[str, Any]) -> dict[str, Any]:
+    return insert(db, "web_imports", item,
+                  ("url", "domain", "article_id", "status", "created_at"))
+
+
+def get_web_imports(db: sqlite3.Connection, limit: int = 30) -> list[dict[str, Any]]:
+    return fetch(db, "web_imports", order="created_at DESC, id DESC", limit=limit)
 
 
 def days_between(start: str, end: str) -> int:

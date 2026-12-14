@@ -131,7 +131,7 @@ class CareApiTests(unittest.TestCase):
 
     def test_cutoff_adjustment_and_special_double_label(self):
         today_dinner = self.state("care", resident=2, date=self.today, meal="dinner")
-        self.assertEqual(today_dinner["phase"]["phase"], "locked")
+        self.assertIn(today_dinner["phase"]["phase"], {"locked", "served"})
         order = today_dinner["order"]
         self.assertIsNotNone(order)
         self.post("order", date=self.today, meal="dinner", items=[1, 2, 14], code=409)

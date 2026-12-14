@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import {
-  BookOpen, Check, ExternalLink, ShieldCheck, X,
+  BookOpen, Check, ExternalLink, Globe2, LoaderCircle, ShieldCheck, X,
 } from 'lucide-vue-next'
 import Sheet from '../components/Sheet.vue'
 import { errorMessage, getArticle } from '../lib/api'
@@ -19,6 +19,10 @@ const props = defineProps<{
 const filter = ref<'queue' | 'published' | 'all'>('queue')
 const article = ref<ArticleDetail | null>(null)
 const loading = ref(false)
+const importOpen = ref(false)
+const importUrl = ref('')
+const importCategory = ref('nutrition')
+const importing = ref(false)
 
 const content = computed(() => props.state.content)
 const articles = computed(() => content.value.knowledge)
@@ -50,6 +54,24 @@ async function setStatus(id: number, status: 'published' | 'draft' | 'expired') 
     status === 'published' ? '已发布，老人端可见' : status === 'expired' ? '已下线' : '已转为草稿')
   if (result) article.value = null
 }
+
+async function importOfficial() {
+  const url = importUrl.value.trim()
+  if (!url) { props.notify('请粘贴官方文章链接'); return }
+  importing.value = true
+  try {
+    const result = await props.write('/content/import-url', {
+      url, category: importCategory.value,
+    }, '已生成待审核草稿，审核后才对老人展示')
+    if (result) {
+      importOpen.value = false
+      importUrl.value = ''
+      filter.value = 'queue'
+    }
+  } finally {
+    importing.value = false
+  }
+}
 </script>
 
 <template>
@@ -60,11 +82,14 @@ async function setStatus(id: number, status: 'published' | 'draft' | 'expired') 
         <h2>健康知识库</h2>
         <p class="muted small">只有“已发布且未过期”的内容会出现在老人/家属端；草稿和过期内容仅员工可见。</p>
       </div>
-      <div class="studio-stats">
-        <span><b>{{ content.stats.published }}</b>已发布</span>
-        <span><b>{{ content.stats.draft }}</b>草稿</span>
-        <span><b>{{ content.stats.expired }}</b>过期</span>
-        <span><b>{{ content.stats.recipes }}</b>菜谱</span>
+      <div class="studio-head-actions">
+        <button class="btn soft" @click="importOpen = true"><Globe2 :size="15" />导入官方链接</button>
+        <div class="studio-stats">
+          <span><b>{{ content.stats.published }}</b>已发布</span>
+          <span><b>{{ content.stats.draft }}</b>草稿</span>
+          <span><b>{{ content.stats.expired }}</b>过期</span>
+          <span><b>{{ content.stats.recipes }}</b>菜谱</span>
+        </div>
       </div>
     </div>
 
@@ -126,12 +151,39 @@ async function setStatus(id: number, status: 'published' | 'draft' | 'expired') 
           <b>来源：{{ article.source_detail.name }}</b>
           <p>{{ article.source_detail.note }}</p>
           <p class="tiny-text">审核：{{ article.reviewer }} · 有效期至 {{ article.expires_at?.slice(0, 10) || '未设置' }}</p>
+          <a v-if="article.external_url" :href="article.external_url" target="_blank" rel="noreferrer">阅读官方原文 <ExternalLink :size="12" /></a>
         </div>
       </div>
       <template #footer>
         <button class="btn ghost" @click="article = null">关闭</button>
         <button v-if="article.status !== 'published'" class="btn primary" :disabled="busy" @click="setStatus(article.id, 'published')">审核发布</button>
         <button v-else class="btn ghost" :disabled="busy" @click="setStatus(article.id, 'expired')">下线过期</button>
+      </template>
+    </Sheet>
+
+    <Sheet v-if="importOpen" title="导入官方健康内容" subtitle="只抓取标题、摘要和短摘录，生成待审核草稿；不会直接展示给老人。" wide @close="importOpen = false">
+      <div class="import-form">
+        <label class="field"><span>官方文章链接（HTTPS）</span>
+          <input v-model="importUrl" class="input" maxlength="1000"
+            placeholder="例如 https://www.nhc.gov.cn/..."/>
+        </label>
+        <label class="field"><span>分类</span>
+          <select v-model="importCategory" class="select">
+            <option v-for="item in content.categories" :key="item.id" :value="item.id">{{ item.label }}</option>
+          </select>
+        </label>
+        <div class="import-policy">
+          <b>仅允许以下官方域名：</b>
+          <p>{{ content.import_policy?.domains?.join('、') || 'nhc.gov.cn、cnsoc.org、chinacdc.cn 等' }}</p>
+          <p>系统只保存摘要/短摘录和原文链接，不复制全文；抓取结果一律进入待审核队列。</p>
+        </div>
+      </div>
+      <template #footer>
+        <button class="btn ghost" @click="importOpen = false">取消</button>
+        <button class="btn primary" :disabled="importing || !importUrl.trim()" @click="importOfficial">
+          <LoaderCircle v-if="importing" class="spin" :size="15" /><Globe2 v-else :size="15" />
+          {{ importing ? '正在抓取…' : '抓取并生成草稿' }}
+        </button>
       </template>
     </Sheet>
   </section>
@@ -142,6 +194,7 @@ async function setStatus(id: number, status: 'published' | 'draft' | 'expired') 
 .workhead { display: flex; justify-content: space-between; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
 .workhead h2 { font-family: var(--font-display); font-size: 27px; margin-top: 2px; }
 .workhead p { margin-top: 3px; }
+.studio-head-actions { display: flex; align-items: flex-end; gap: 9px; flex-wrap: wrap; justify-content: flex-end; }
 .studio-stats { display: flex; gap: 7px; flex-wrap: wrap; }
 .studio-stats span { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font-size: 10.5px; color: var(--muted); display: flex; flex-direction: column; align-items: center; min-width: 58px; }
 .studio-stats b { font-size: 19px; color: var(--ink); }
@@ -171,5 +224,9 @@ async function setStatus(id: number, status: 'published' | 'draft' | 'expired') 
 .note { background: var(--amber-soft); color: #6b4a16; border-radius: 8px; padding: 9px; }
 .source-box { background: var(--surface-2); border-radius: 9px; padding: 10px; display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--muted); }
 .source-box b { color: var(--ink-soft); }
+.source-box a { color: var(--green-deep); display: inline-flex; align-items: center; gap: 3px; }
+.import-form { display: flex; flex-direction: column; gap: 13px; }
+.import-policy { background: var(--surface-2); border-radius: 10px; padding: 11px; font-size: 11.5px; color: var(--muted); line-height: 1.55; }
+.import-policy b { color: var(--ink-soft); }
 @media (max-width: 900px) { .source-list { grid-template-columns: 1fr; } .studio-row { flex-wrap: wrap; } .studio-actions { width: 100%; justify-content: flex-start; padding-left: 48px; } }
 </style>
