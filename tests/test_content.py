@@ -153,6 +153,14 @@ class ContentApiTests(unittest.TestCase):
         self.post("content/article/4/review", role="care", resident=1,
                   status="published", code=403)
 
+    def test_expired_article_can_be_reviewed_back_to_published(self):
+        self.article(16, "elder", code=404)
+        reviewed = self.post("content/article/16/review", role="admin", resident=1,
+                             status="published")
+        self.assertEqual(reviewed["article"]["status"], "published")
+        detail = self.article(16, "elder")
+        self.assertGreater(detail["expires_at"][:10], self.base["today"])
+
     def test_content_search_scope(self):
         result = self.get("content/search", role="elder", resident=1, q="软食", date=self.day)
         self.assertTrue(result["articles"])

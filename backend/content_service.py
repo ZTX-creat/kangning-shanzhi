@@ -282,8 +282,9 @@ def record_view(db, *, resident: dict[str, Any], role: str, kind: str, content_i
             raise ValueError("找不到这篇已审核内容")
         if not _article_visible(db, int(content_id), role):
             raise ValueError("找不到这篇已审核内容")
-    if kind == "dish" and str(content_id).isdigit() and int(content_id) not in CATALOG:
-        raise ValueError("找不到这道菜")
+    if kind == "dish":
+        if not str(content_id).isdigit() or int(content_id) not in CATALOG:
+            raise ValueError("找不到这道菜")
     if kind == "video" and content_id not in VIDEO_BY_ID:
         raise ValueError("找不到这个视频")
     item = storage.add_content_history(db, resident["id"], kind, str(content_id), action)
