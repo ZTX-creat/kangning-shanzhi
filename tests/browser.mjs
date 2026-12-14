@@ -102,7 +102,7 @@ try {
   await page.getByRole('button', { name: '打开问膳知 AI 助手' }).click()
   await page.locator('.assistant-panel').waitFor()
   await page.getByRole('button', { name: '明天有什么适合我的菜？' }).click()
-  await page.waitForTimeout(1000)
+  await page.locator('.assistant-message.assistant').first().waitFor()
   assert.ok(await page.locator('.assistant-message.assistant').count() >= 1)
   assert.ok(await page.locator('.assistant-cite').count() >= 1)
   await shot('assistant', 1440, 950)
