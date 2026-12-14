@@ -671,6 +671,8 @@ export interface State {
   rules: RuleData[]
   videos: VideoData[]
   content: ContentState
+  assistant: AssistantConfig
+  care_messages_unread: number
   video_prompts: VideoPrompt[]
   myths: { id: string; label: string; video: string; note: string }[]
   quotas: Quota[]
@@ -867,6 +869,57 @@ export interface ContentState {
   review_queue: ArticleSummary[]
   sources: ContentSource[]
   stats: ContentStats
+}
+
+export interface AssistantConfig {
+  configured: boolean
+  base_url: string
+  model: string
+  has_key: boolean
+}
+
+export interface AssistantCitation {
+  cite: string
+  kind: 'dish' | 'menu' | 'article' | 'recipe' | 'video' | string
+  id: number | string
+  title: string
+  subtitle: string
+  action: string
+}
+
+export interface AssistantMessage {
+  id?: number
+  resident?: number
+  role?: string
+  sender: 'user' | 'assistant'
+  content: string
+  created_at?: string
+  citations?: AssistantCitation[]
+  safety?: string[]
+  mode?: string
+  model?: string
+}
+
+export interface AssistantResponse {
+  ok: boolean
+  answer: string
+  citations: AssistantCitation[]
+  safety: string[]
+  mode: string
+  model: string
+  configured: boolean
+  message_id: number
+  history: AssistantMessage[]
+}
+
+export interface CareMessage {
+  id: number
+  author_role: string
+  author_name: string
+  text: string
+  created_at: string
+  read: boolean
+  mine: boolean
 }
 
 export type WriteAction = (

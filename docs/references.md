@@ -5,6 +5,7 @@
 ## 业务与数据模型
 
 - [HealthGuard](https://github.com/yihaoBeta/HealthGuard)（仓库未声明许可证）：健康知识、养生菜谱、收藏/历史的信息架构参考。我们只借鉴“分类内容 + 收藏/历史 + 详情页”的产品组织方式，未复制其 Android/Java 代码、截图、图片或天狗云数据；本项目使用 Vue/FastAPI 重新实现，并增加审核、来源、有效期与菜谱安全校验。HealthGuard 的药品速查模块未采用。
+- [elderdiet-app](https://github.com/dreamingwill/elderdiet-app)（仓库未声明许可证）：AI 对话、档案上下文、私密家庭关怀的产品思路参考。我们未复制其 Java/Expo 代码、图片或数据；本项目只借鉴“对话 + 档案 + 家庭关怀”的交互，并用确定性安全引擎、已审核内容和角色隔离重新实现，不采用公开分享墙、点赞排行或 LLM 直接生成整份膳食计划。
 - [Mealie](https://github.com/mealie-recipes/mealie)（AGPL-3.0）：菜谱、餐单、膳食计划、家庭共享的组织方式。我们借鉴“菜谱—餐单—计划”分层和家庭协作的概念，未复制代码或数据。
 - [Tandoor Recipes](https://github.com/TandoorRecipes/recipes)（AGPL-3.0）：食谱、采购、餐单排程。我们借鉴“计划—采购—份数”的拆解方式，用于配餐端分层汇总。
 - [Grocy](https://github.com/grocy/grocy)（MIT）：库存、数量单位、最低库存与采购。我们借鉴“按份数/类型分层、库存缺口提示”的概念。

@@ -91,6 +91,8 @@ type State = {
     assignments: ContentAssignment[]; review_queue: ArticleSummary[];
     sources: ContentSource[]; stats: ContentStats;
   };
+  assistant: { configured: boolean; base_url: string; model: string; has_key: boolean };
+  care_messages_unread: number;
   quota_available: Record<string, number>; quotas: Quota[];
 }
 ```
@@ -166,6 +168,19 @@ type State = {
 | `/content/article/{id}/review` | `status:published|draft|expired` | dietitian,admin | 审核发布、转草稿、下线；写审计 |
 
 **不提供** `/content/medication`、`/content/interaction`、条码或用药查询接口。
+
+### AI 助手与私密关怀（v1.2.0）
+
+| 路径 | 字段 | 角色 | 说明 |
+| --- | --- | --- | --- |
+| `/assistant/chat` | `message,date?,meal` | elder,family,care,dietitian,admin | DeepSeek/降级回答；带 citations、safety、mode、history；配餐端 403 |
+| `/assistant/history` | `role,resident` | elder,family,care,dietitian,admin | 最近 30 条，按 resident+role 隔离 |
+| `/assistant/clear` | `role,resident` | elder,family,care,dietitian,admin | 只清空该角色与长者的对话 |
+| `/assistant/feedback` | `message_id,value:up|down` | elder,family,care,dietitian,admin | 回答反馈 |
+| `/care-messages` | `role,resident` | elder,family,care,admin | 私密留言；读取即标记已读；配餐/营养师 403 |
+| `/care-messages` POST | `text` | elder,family,care,admin | 最多 300 字 |
+
+AI 回答不替用户下单、不修改医嘱/档案；急症、用药、提示注入由服务端规则拦截，模型不能放宽过敏/吞咽/宗教/治疗饮食硬约束。
 
 ## 餐次与截止
 

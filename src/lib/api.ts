@@ -1,5 +1,6 @@
 import type {
-  ArticleDetail, Context, ExperimentReport, RecipeDetail, SearchResult, State,
+  ArticleDetail, AssistantMessage, AssistantResponse, CareMessage, Context,
+  ExperimentReport, RecipeDetail, SearchResult, State,
 } from '../types'
 
 export class ApiError extends Error {
@@ -92,6 +93,45 @@ export function searchContent(
     q: text, role: context.role, resident: String(context.resident), date: context.date,
   })
   return request(`/content/search?${query.toString()}`)
+}
+
+export function getAssistantHistory(
+  context: Context,
+): Promise<{ messages: AssistantMessage[]; configured: boolean; model: string }> {
+  const query = new URLSearchParams({
+    role: context.role, resident: String(context.resident),
+  })
+  return request(`/assistant/history?${query.toString()}`)
+}
+
+export function sendAssistant(context: Context, message: string): Promise<AssistantResponse> {
+  return postAction<AssistantResponse>('/assistant/chat', {
+    role: context.role, resident: context.resident,
+    date: context.date, meal: context.meal, message,
+  })
+}
+
+export function clearAssistant(context: Context): Promise<{ ok: boolean }> {
+  return postAction('/assistant/clear', {
+    role: context.role, resident: context.resident,
+  })
+}
+
+export function getCareMessages(
+  context: Context,
+): Promise<{ messages: CareMessage[]; unread: number; notice: string }> {
+  const query = new URLSearchParams({
+    role: context.role, resident: String(context.resident),
+  })
+  return request(`/care-messages?${query.toString()}`)
+}
+
+export function sendCareMessage(
+  context: Context, text: string,
+): Promise<{ ok: boolean; message: CareMessage }> {
+  return postAction('/care-messages', {
+    role: context.role, resident: context.resident, text,
+  })
 }
 
 export function errorMessage(error: unknown): string {

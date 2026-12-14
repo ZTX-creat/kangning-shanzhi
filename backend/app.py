@@ -12,7 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
-from . import content_service, service, storage
+from . import assistant, care_messages, content_service, service, storage
 from .domain import CATALOG, MEALS, now, today
 
 DIR = Path(__file__).resolve().parent
@@ -255,6 +255,21 @@ class ContentReview(Action):
     status: Literal["published", "draft", "expired"]
 
 
+class AssistantChat(Action):
+    message: str = Field(min_length=1, max_length=600)
+    date: Date | None = None
+    meal: Meal = "lunch"
+
+
+class AssistantFeedback(Action):
+    message_id: StrictInt
+    value: Literal["up", "down"]
+
+
+class CareMessageBody(Action):
+    text: str = Field(min_length=1, max_length=300)
+
+
 def create_app(database: str | Path | None = None) -> FastAPI:
     path = database or os.getenv("KANGNING_DB") or os.getenv("SHANZHI_DB") or DEFAULT_DB
 
@@ -279,7 +294,7 @@ def create_app(database: str | Path | None = None) -> FastAPI:
 
     @api.get("/api/health")
     def health():
-        return {"ok": True, "app": "康宁膳知", "version": "1.1.0", "now": now().isoformat(),
+        return {"ok": True, "app": "康宁膳知", "version": "1.2.0", "now": now().isoformat(),
                 "today": today().isoformat(), "catalog": len(CATALOG)}
 
     @api.get("/api/state")
@@ -586,6 +601,72 @@ def create_app(database: str | Path | None = None) -> FastAPI:
                 return content_service.review_article(
                     db, role=body.role, actor_resident=resident["id"],
                     article_id=article_id, status=body.status)
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @api.post("/api/assistant/chat")
+    def assistant_chat(body: AssistantChat):
+        with action(body, "elder", "family", "care", "dietitian", "admin") as (db, resident):
+            day = body.date or today() + timedelta(days=1)
+            try:
+                return assistant.chat(
+                    db, role=body.role, resident=resident, day=day, meal=body.meal,
+                    message=body.message)
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @api.get("/api/assistant/history")
+    def assistant_history(role: Role = "elder", resident: int = 1):
+        with storage.session(path) as db:
+            service.resident_or_404(db, resident)
+            service.require(role != "kitchen", "配餐端不能使用 AI 膳食助手", 403)
+            try:
+                return assistant.history(db, role=role, resident_id=resident)
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @api.post("/api/assistant/clear")
+    def assistant_clear(body: Action):
+        with action(body, "elder", "family", "care", "dietitian", "admin") as (db, resident):
+            try:
+                return assistant.clear_history(db, role=body.role, resident_id=resident["id"])
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @api.post("/api/assistant/feedback")
+    def assistant_feedback(body: AssistantFeedback):
+        with action(body, "elder", "family", "care", "dietitian", "admin") as (db, resident):
+            try:
+                return assistant.feedback(
+                    db, role=body.role, resident_id=resident["id"],
+                    message_id=body.message_id, value=body.value)
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @api.get("/api/care-messages")
+    def care_message_list(role: Role = "elder", resident: int = 1):
+        with storage.session(path) as db:
+            resident_row = service.resident_or_404(db, resident)
+            service.require(role in care_messages.ALLOWED_ROLES, "该角色不能查看私密关怀留言", 403)
+            try:
+                return care_messages.list_messages(db, resident=resident_row, role=role)
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @api.post("/api/care-messages")
+    def care_message_send(body: CareMessageBody):
+        with action(body, "elder", "family", "care", "admin") as (db, resident):
+            try:
+                return care_messages.send_message(
+                    db, resident=resident, role=body.role, text=body.text)
+            except ValueError as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @api.post("/api/care-messages/read")
+    def care_message_read(body: Action):
+        with action(body, "elder", "family", "care", "admin") as (db, resident):
+            try:
+                return care_messages.list_messages(db, resident=resident, role=body.role)
             except ValueError as error:
                 raise HTTPException(status_code=422, detail=str(error)) from error
 

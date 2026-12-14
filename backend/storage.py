@@ -37,6 +37,7 @@ TABLES = {
     "family_inputs", "rules", "notes", "settings", "audit", "inventory",
     "knowledge_articles", "content_favorites", "content_history",
     "content_assignments", "content_sources",
+    "assistant_messages", "assistant_feedback", "care_messages",
 }
 
 SCHEMA = """
@@ -139,6 +140,22 @@ CREATE UNIQUE INDEX IF NOT EXISTS content_assignment_unique
 CREATE TABLE IF NOT EXISTS content_sources (
     id TEXT PRIMARY KEY, data TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS assistant_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, resident INTEGER, role TEXT, sender TEXT,
+    content TEXT, data TEXT, created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS assistant_messages_scope
+    ON assistant_messages(resident, role, created_at);
+CREATE TABLE IF NOT EXISTS assistant_feedback (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, message_id INTEGER, resident INTEGER,
+    role TEXT, value TEXT, created_at TEXT, data TEXT
+);
+CREATE TABLE IF NOT EXISTS care_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, resident INTEGER, author_role TEXT,
+    author_name TEXT, text TEXT, created_at TEXT, read_by TEXT, data TEXT
+);
+CREATE INDEX IF NOT EXISTS care_messages_resident
+    ON care_messages(resident, created_at);
 """
 
 
@@ -829,6 +846,77 @@ def save_content_assignment(db: sqlite3.Connection, assignment: dict[str, Any]) 
         return data
     return insert(db, "content_assignments", assignment,
                   ("resident", "kind", "content_id", "status", "created_at"))
+
+
+def add_assistant_message(db: sqlite3.Connection, resident: int, role: str, sender: str,
+                          content: str, meta: dict[str, Any] | None = None) -> dict[str, Any]:
+    data = {
+        "resident": resident, "role": role, "sender": sender, "content": content,
+        "created_at": now().isoformat(), **(meta or {}),
+    }
+    return insert(db, "assistant_messages", data,
+                  ("resident", "role", "sender", "content", "created_at"))
+
+
+def get_assistant_messages(db: sqlite3.Connection, resident: int, role: str,
+                           limit: int = 20) -> list[dict[str, Any]]:
+    rows = db.execute(
+        "SELECT data FROM assistant_messages WHERE resident=? AND role=? "
+        "ORDER BY created_at DESC, id DESC LIMIT ?", (resident, role, limit)).fetchall()
+    return [json.loads(row["data"]) for row in reversed(rows)]
+
+
+def clear_assistant_messages(db: sqlite3.Connection, resident: int, role: str) -> None:
+    db.execute("DELETE FROM assistant_messages WHERE resident=? AND role=?", (resident, role))
+
+
+def add_assistant_feedback(db: sqlite3.Connection, message_id: int, resident: int,
+                           role: str, value: str) -> dict[str, Any]:
+    data = {"message_id": message_id, "resident": resident, "role": role,
+            "value": value, "created_at": now().isoformat()}
+    return insert(db, "assistant_feedback", data,
+                  ("message_id", "resident", "role", "value", "created_at"))
+
+
+def add_care_message(db: sqlite3.Connection, resident: int, author_role: str,
+                     author_name: str, text: str) -> dict[str, Any]:
+    data = {
+        "resident": resident, "author_role": author_role, "author_name": author_name,
+        "text": text, "created_at": now().isoformat(), "read_by": [],
+    }
+    return insert(db, "care_messages", {**data, "read_by": pack([])},
+                  ("resident", "author_role", "author_name", "text", "created_at", "read_by"))
+
+
+def get_care_messages(db: sqlite3.Connection, resident: int, limit: int = 50) -> list[dict[str, Any]]:
+    rows = db.execute(
+        "SELECT data FROM care_messages WHERE resident=? ORDER BY created_at ASC, id ASC LIMIT ?",
+        (resident, limit)).fetchall()
+    return [json.loads(row["data"]) for row in rows]
+
+
+def mark_care_messages_read(db: sqlite3.Connection, resident: int, viewer: str) -> int:
+    rows = db.execute("SELECT id, data FROM care_messages WHERE resident=?", (resident,)).fetchall()
+    changed = 0
+    for row in rows:
+        data = json.loads(row["data"])
+        readers = list(data.get("read_by") or [])
+        if viewer not in readers:
+            readers.append(viewer)
+            data["read_by"] = readers
+            db.execute("UPDATE care_messages SET data=? WHERE id=?", (pack(data), row["id"]))
+            changed += 1
+    return changed
+
+
+def care_unread_count(db: sqlite3.Connection, resident: int, viewer: str) -> int:
+    rows = db.execute("SELECT data FROM care_messages WHERE resident=?", (resident,)).fetchall()
+    count = 0
+    for row in rows:
+        data = json.loads(row["data"])
+        if data.get("author_role") != viewer and viewer not in (data.get("read_by") or []):
+            count += 1
+    return count
 
 
 def days_between(start: str, end: str) -> int:

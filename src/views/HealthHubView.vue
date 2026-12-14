@@ -2,10 +2,11 @@
 import { computed, ref } from 'vue'
 import {
   Apple, BookOpen, Brain, ChevronRight, Clock3, Droplets, Drumstick,
-  FlaskConical, Heart, Leaf, LoaderCircle, PlaySquare, Salad, Search, ShieldCheck,
+  FlaskConical, Heart, HeartHandshake, Leaf, LoaderCircle, PlaySquare, Salad, Search, ShieldCheck,
   Soup, Sparkles, Sun, Utensils, Volume2, Wheat, X,
 } from 'lucide-vue-next'
 import Sheet from '../components/Sheet.vue'
+import CareCirclePanel from './CareCirclePanel.vue'
 import { errorMessage, getArticle, getRecipe, searchContent } from '../lib/api'
 import { mealNames, shortDate } from '../lib/format'
 import type {
@@ -23,7 +24,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ 'open-video': [id: string]; navigate: [page: PersonalPage] }>()
 
-type Tab = 'knowledge' | 'recipes' | 'saved'
+type Tab = 'knowledge' | 'recipes' | 'saved' | 'care'
 type SavedTab = 'favorites' | 'history' | 'assignments'
 const tab = ref<Tab>('knowledge')
 const savedTab = ref<SavedTab>('favorites')
@@ -72,6 +73,7 @@ const tabs = [
   { id: 'knowledge', label: '健康知识', icon: BookOpen },
   { id: 'recipes', label: '养生菜谱', icon: Soup },
   { id: 'saved', label: '收藏与历史', icon: Heart },
+  { id: 'care', label: '关怀留言', icon: HeartHandshake },
 ] as const
 
 const artIcons: Record<string, unknown> = {
@@ -224,6 +226,7 @@ function openKnowledgeFromSearch(id: number) {
         :aria-pressed="tab === item.id" @click="setTab(item.id)">
         <component :is="item.icon" :size="16" />{{ item.label }}
         <span v-if="item.id === 'saved' && content.stats.favorites" class="tab-count">{{ content.stats.favorites }}</span>
+        <span v-if="item.id === 'care' && state.care_messages_unread" class="tab-count">{{ state.care_messages_unread }}</span>
       </button>
     </div>
 
@@ -336,7 +339,7 @@ function openKnowledgeFromSearch(id: number) {
       </div>
     </template>
 
-    <template v-else>
+    <template v-else-if="tab === 'saved'">
       <div class="saved-toolbar">
         <div class="segmented">
           <button :aria-pressed="savedTab === 'favorites'" @click="savedTab = 'favorites'">收藏 {{ content.favorites.length }}</button>
@@ -369,6 +372,8 @@ function openKnowledgeFromSearch(id: number) {
         </article>
       </div>
     </template>
+
+    <CareCirclePanel v-else :state="state" :ctx="ctx" :notify="notify" />
 
     <Sheet v-if="article" :title="article.title" :subtitle="`${article.category_label} · ${article.read_minutes} 分钟 · 审核：${article.reviewer}`"
       wide @close="article = null">

@@ -7,15 +7,15 @@
 
 面向养老机构膳食服务的本地演示系统：以**临床安全为底线、老人自主意愿为优先、照护协同为支撑**，把“推荐什么菜”推进到“老人能不能安全吃到、吃对”。
 
-v1.1.0 新增健康知识、养生菜谱、收藏/历史和内容审核，把“吃得安全”延伸到“看得懂、愿意吃”。**不包含药品速查或用药建议。**
+v1.2.0 新增「问膳知」DeepSeek AI 助手和私密关怀留言；AI 只做菜单/安全/知识查询与解释，不越权、不下单、不给用药建议。
 
 系统不是单一选餐页，而是六个角色工作台：
 
 | 角色 | 核心能力 |
 | --- | --- |
-| 长者端 | 完全自主 / 半自主 / 代选分层；大图菜单；语音搜索“想吃什么”；想吃但被排除时发起加菜请求；餐后反馈；事件触发小课堂；健康知识、菜谱百科、收藏/历史 |
-| 家属端 | 查看长者餐单与照护记录；提交“老人爱吃什么”进入护理审核；不直接下单 |
-| 护理端 | 八维评估档案；逐道查看排除原因；陪同/代选并记录意愿来源；截止前未选餐看板；连续两次未选餐告警；截止后配餐调整；弹性配额确认；视频/文章推送与阅读状态 |
+| 长者端 | 完全自主 / 半自主 / 代选分层；大图菜单；语音搜索“想吃什么”；AI 问菜单/安全/知识；想吃但被排除时发起加菜请求；餐后反馈；小课堂；健康知识、菜谱百科、收藏/历史；私密关怀留言 |
+| 家属端 | 查看长者餐单与照护记录；AI 问菜单/安全/知识；私密关怀留言；提交“老人爱吃什么”进入护理审核；不直接下单 |
+| 护理端 | 八维评估档案；逐道查看排除原因；陪同/代选并记录意愿来源；未选餐看板与告警；截止后配餐调整；弹性配额确认；视频/文章推送；AI 交班查询；私密关怀回复 |
 | 配餐端 | 菜单发布前适配标注与高风险警告；加菜请求处理；特殊餐独立流程与双标签扫码核对；按餐食类型分层汇总份数与库存；出餐/配送状态 |
 | 营养师端 | 营养缺口分析；菜单覆盖与配餐备注；营养相近替代规则审核；治疗饮食弹性配额；重点长者档案复核；知识/菜谱审核 |
 | 管理端 | 安全/业务 KPI；推荐治理与模型切换；ALS/BPR/NCF 离线实验；配额与菜单参数；内容来源/审核/过期治理；审核日志 |
@@ -38,6 +38,10 @@ v1.1.0 新增健康知识、养生菜谱、收藏/历史和内容审核，把“
 | --- | --- |
 | ![菜谱详情](docs/screenshots/health-recipe.jpg) | ![内容治理](docs/screenshots/content-governance.png) |
 
+| 长者/护理 · AI 菜单与安全问答 | 护理 · 私密关怀留言 |
+| --- | --- |
+| ![AI 助手](docs/screenshots/assistant.jpg) | ![私密留言](docs/screenshots/care-messages.png) |
+
 ## 快速启动
 
 需要 Python 3.10+、Node.js 20+。在项目根目录运行：
@@ -52,6 +56,16 @@ npm run build
 ```
 
 访问 <http://127.0.0.1:8060>（如果 8060 已被旧进程占用，启动器会自动选择 8061、8062… 并在终端打印实际地址）。SQLite 默认写入 `data/kangning.sqlite3`；可用环境变量 `KANGNING_DB` 指向隔离数据库。
+
+### DeepSeek AI 配置
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+# 填入 DEEPSEEK_API_KEY=sk-...
+```
+
+或 `setx DEEPSEEK_API_KEY "sk-..."` 后重启。没有 Key 时自动进入确定性演示模式，菜单/安全/知识查询仍可使用；Key 只放服务端 `.env`/环境变量，不写入仓库或前端。详见 [docs/assistant.md](docs/assistant.md)。
 
 > Windows 提示“在此系统上禁止运行脚本”时，这是 PowerShell 执行策略限制，不是项目错误。请使用 `start.cmd`（推荐，双击或 `cmd /c start.cmd`），或执行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1`。`npm.ps1` 同样受该策略影响，构建时请使用 `npm.cmd run build`。
 >
@@ -84,8 +98,8 @@ npm run dev
 
 ## 演示路径
 
-1. **长者端**默认王秀兰（完全自主、低盐）。查看明日午餐 15 道菜，每道标注“适合您 / 需调整口味或份量 / 需护理确认配额 / 不适合”；点“搜索菜品或营养需求”，输入“想补维生素”体验四步营养翻译；输入“想吃饺子”体验第三档加菜请求；输入“想吃红烧肉”体验质地/口味调整。打开「健康」查看已审核知识、按分类筛选、收藏文章；在「养生菜谱」点“我能吃吗”查看安全校验，或提交加菜请求。
-2. **护理端**切换李建国（半自主）或赵淑芬（代选）；查看八维档案、逐道排除原因、未选餐看板、待确认陪同选餐；对今天晚餐（已截止）发起配餐调整；在「健康教育」把已审核文章推给当前长者并查看已读状态。
+1. **长者端**默认王秀兰（完全自主、低盐）。查看明日午餐 15 道菜，每道标注“适合您 / 需调整口味或份量 / 需护理确认配额 / 不适合”；点“搜索菜品或营养需求”，输入“想补维生素”体验四步营养翻译；输入“想吃饺子”体验第三档加菜请求；输入“想吃红烧肉”体验质地/口味调整。打开「健康」查看已审核知识、按分类筛选、收藏文章；在「养生菜谱」点“我能吃吗”查看安全校验，或提交加菜请求。点右下角「问膳知」问“明天有什么适合我的菜”“我对鱼过敏能吃清蒸鱼吗”；在「关怀留言」给护理留一句私密关心。
+2. **护理端**切换李建国（半自主）或赵淑芬（代选）；查看八维档案、逐道排除原因、未选餐看板、待确认陪同选餐；对今天晚餐（已截止）发起配餐调整；在「健康教育」把已审核文章推给当前长者并查看已读状态；在「关怀留言」回复家属。
 3. **配餐端**体验菜单发布预览（高风险警告与放行理由）、加菜请求回复、特殊餐双标签扫码（先输错再输对）、份数/库存汇总。
 4. **营养师端**查看菜单营养来源、创建营养缺口备注、审核替代规则；在「内容库」审核/下线健康知识。
 5. **管理端**查看安全指标（硬约束违反=0）、推荐治理、ALS/BPR/NCF 实验、内容来源与审核、全量审计日志。
@@ -128,11 +142,14 @@ backend/
   content.py       饮食小课堂分镜库与误区推送
   health_content.py  已审核知识文章、菜谱做法/质地变体、来源登记
   content_service.py 角色化内容状态、收藏/历史/推送、审核
+  assistant.py      DeepSeek 网关、角色化上下文、安全前置/后置、AI 历史
+  care_messages.py  私密关怀留言与未读状态
   audit.py         院区安全候选集审计（写入实验报告）
   experiment.py    Food.com ALS/BPR/NCF/ItemCF/UserCF/Popular 评测
 src/
   App.vue          双外壳：长者/家属 + 员工工作台
-  views/           Personal / HealthHub / Care / CareEducation / Kitchen / Governance / ContentStudio
+  views/           Personal / HealthHub / Assistant / Care / CareEducation / CareCircle /
+                   Kitchen / Governance / ContentStudio
   components/      DishCard、TrayPanel、Sheet、VideoPlayer、TrendChart
   lib/             API、格式化、语音
 docs/
@@ -140,11 +157,13 @@ docs/
   photos.md        菜品图片来源与新增菜品图片复用说明
   contract.md      API/状态契约
   content.md       知识/菜谱/收藏/内容治理与角色可见性
+  assistant.md     AI 助手的 DeepSeek 配置、上下文、安全边界、API 与测试
   clinical-boundaries.md  临床边界与上线清单
   references.md    参考的高星开源项目与采用边界
 tests/
   test_api.py      角色权限、下单/代选/调整/特殊餐/搜索/配额/发布
   test_content.py  知识可见性、菜谱安全、收藏/历史/推送、审核权限
+  test_assistant.py AI 降级/安全拦截/DeepSeek mock、私密留言权限
   test_safety.py   硬约束、菜单审计、营养翻译、标签码
   test_recommender.py  安全候选内排序、冷启动/代选/停用/规则
   test_audit.py    院区安全审计与报告一致性
@@ -180,6 +199,7 @@ Food.com 数据不随仓库分发；只需准备 `RAW_interactions.csv`、`RAW_r
 - 系统没有真实账号、机构授权、消息推送、医疗设备或生产级审计；角色切换仅用于演示。
 - 小课堂为本地分镜演示，默认不依赖外网视频；生产可替换为权威存量视频或院内实拍，并沿用同一触发元数据。
 - 健康知识与菜谱为演示科普/做法示意；只展示已审核且未过期内容，来源、审核人和有效期可在管理端查看。**不提供药品速查、条码扫描或用药建议。**
+- AI 只根据服务端给定的档案/菜单/安全/已审核内容回答，不联网、不自由调用工具、不替用户下单或改医嘱；模型输出会经过过敏原/排除菜品/用药/空回答后置检查。生产上线前需用真实机构和 API Key 做红队测试。
 - 上线前必须由营养师、护理、配餐、感染控制和法务逐项复核，并完成真实身份认证、数据治理、临床验证、过敏原交叉污染控制和应急流程。
 
 ## 参考的开源项目
@@ -192,6 +212,7 @@ Food.com 数据不随仓库分发；只需准备 `RAW_interactions.csv`、`RAW_r
 - [implicit](https://github.com/benfred/implicit) / [Microsoft Recommenders](https://github.com/microsoft/recommenders)：ALS/BPR/NCF 的算法与评测参考（本项目用 NumPy/SciPy 独立实现）；
 - [IDDSI](https://iddsi.org/)：吞咽质地分级参考；
 - [HealthGuard](https://github.com/yihaoBeta/HealthGuard)：健康知识/养生菜谱/收藏历史的信息架构参考；该仓库未声明许可证，本项目未复制其代码、图片或数据，且不采用其 Android/天狗云架构；
+- [elderdiet-app](https://github.com/dreamingwill/elderdiet-app)：AI 对话、档案上下文、私密家庭关怀的产品思路参考；该仓库未声明许可证，本项目未复制其 Java/Expo 代码，且不采用其公开分享墙、用药或 LLM 直接生成整份膳食计划的做法；
 - [FastAPI](https://github.com/fastapi/fastapi)、[Vue](https://github.com/vuejs/core)、[lucide](https://github.com/lucide-icons/lucide)：运行时与界面基础。
 
 ## 已知缺陷与修复记录

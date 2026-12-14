@@ -9,6 +9,7 @@ import Sheet from './components/Sheet.vue'
 import VideoPlayer from './components/VideoPlayer.vue'
 import PersonalView from './views/PersonalView.vue'
 import HealthHubView from './views/HealthHubView.vue'
+import AssistantPanel from './views/AssistantPanel.vue'
 import CareView from './views/CareView.vue'
 import KitchenView from './views/KitchenView.vue'
 import GovernanceView from './views/GovernanceView.vue'
@@ -366,6 +367,9 @@ onBeforeUnmount(() => {
 
   <VideoPlayer v-if="activeVideo" :key="activeVideo.id" :video="activeVideo"
     @close="closeVideo" @complete="completeVideo(activeVideo!.id)" />
+
+  <AssistantPanel v-if="state && role !== 'kitchen'" :state="state" :ctx="ctx"
+    :notify="notify" :speak="announce" @navigate="go" @open-video="openVideo" />
 
   <Transition name="toast">
     <div v-if="toast" class="toast" role="status"><Sparkles :size="16" />{{ toast }}</div>

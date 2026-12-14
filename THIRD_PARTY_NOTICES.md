@@ -18,6 +18,8 @@
 
 [HealthGuard](https://github.com/yihaoBeta/HealthGuard) 仅作为“健康知识/养生菜谱/收藏”信息架构参考，其仓库未声明许可证；本项目未复制其代码、截图、图片或天狗云数据，也未采用其药品速查模块。
 
+[elderdiet-app](https://github.com/dreamingwill/elderdiet-app) 仅作为 AI 对话、档案上下文和私密家庭关怀的产品思路参考，其仓库未声明许可证；本项目未复制其 Java/Expo 代码、图片或数据，也未采用公开分享墙、点赞排行或 LLM 直接生成整份膳食计划。
+
 ## Food.com 数据
 
 Food.com 交互与菜谱数据**不随仓库分发**。离线实验脚本只读取用户本地提供的 CSV，用于模型比较；使用前请遵守 Food.com/Kaggle 的数据条款。报告只保留聚合指标，不包含用户 ID 或评论。

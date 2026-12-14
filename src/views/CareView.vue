@@ -7,6 +7,7 @@ import {
 } from 'lucide-vue-next'
 import AssessmentForm from './AssessmentForm.vue'
 import CareEducationPane from './CareEducationPane.vue'
+import CareCirclePanel from './CareCirclePanel.vue'
 import DishCard from '../components/DishCard.vue'
 import Sheet from '../components/Sheet.vue'
 import TrayPanel from '../components/TrayPanel.vue'
@@ -29,7 +30,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ 'open-video': [id: string] }>()
 
-const active = ref<'overview' | 'residents' | 'order' | 'coord' | 'education'>('overview')
+const active = ref<'overview' | 'residents' | 'order' | 'coord' | 'education' | 'messages'>('overview')
 const selected = ref<number[]>([])
 const confirmOpen = ref(false)
 const orderNote = ref('')
@@ -322,6 +323,10 @@ function openFamilyReview(id: number) { familyReviewItem.value = id }
             {{ state.content.assignments.filter(item => item.status === 'assigned').length }}
           </small>
         </button>
+        <button :aria-current="active === 'messages' ? 'page' : undefined" @click="active = 'messages'">
+          <MessageSquareHeart :size="17" />关怀留言
+          <small v-if="state.care_messages_unread">{{ state.care_messages_unread }}</small>
+        </button>
       </nav>
 
       <div class="care-content">
@@ -559,6 +564,7 @@ function openFamilyReview(id: number) { familyReviewItem.value = id }
         </template>
         <CareEducationPane v-else-if="active === 'education'" :state="state" :ctx="ctx"
           :busy="busy" :write="write" :notify="notify" />
+        <CareCirclePanel v-else :state="state" :ctx="ctx" :notify="notify" />
       </div>
     </div>
 

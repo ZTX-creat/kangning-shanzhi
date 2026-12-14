@@ -21,6 +21,25 @@ def _norm(value: str) -> str:
     return re.sub(r"[\s。？?！!，,、；;：:]+", "", str(value or "")).lower()
 
 
+def _query_terms(value: str) -> set[str]:
+    cleaned = _norm(value)
+    for stop in ("什么", "怎么", "可以", "适合", "哪些", "如何", "为什么", "能不能",
+                 "我", "的", "吗", "呢", "吃", "有", "是", "和", "与", "了", "这", "那",
+                 "想", "要", "该", "请问", "一下", "推荐", "菜"):
+        cleaned = cleaned.replace(stop, "")
+    if not cleaned:
+        return set()
+    terms = {cleaned}
+    for size in (2, 3, 4):
+        terms.update(cleaned[index:index + size]
+                     for index in range(max(0, len(cleaned) - size + 1)))
+    return {term for term in terms if len(term) >= 2}
+
+
+def _matches(haystack: str, terms: set[str]) -> bool:
+    return bool(terms) and any(term in haystack for term in terms)
+
+
 def _favorite_set(db, resident: int) -> set[tuple[str, str]]:
     return {(row["kind"], str(row["content_id"])) for row in storage.get_content_favorites(db, resident)}
 
@@ -226,22 +245,23 @@ def search_content(db, query: str, role: str, resident: dict[str, Any], day) -> 
     text = _norm(query)
     if not text:
         return {"query": query, "articles": [], "recipes": [], "videos": []}
+    terms = _query_terms(query)
     articles = [article for article in _article_summaries(db, role)
-                if text in _norm(article["title"] + article["summary"] + " ".join(article["tags"]))]
+                if _matches(_norm(article["title"] + article["summary"] + " ".join(article["tags"])), terms)]
     recipes = []
     for dish in CATALOG.values():
         haystack = _norm(dish["name"] + " ".join(dish["tags"]) + " ".join(dish["ingredients"])
                          + " ".join(dish.get("nutrition_tags", []))
                          + " ".join(TEXTURES.get(level, {}).get("label", "")
                                     for level in dish.get("textures", [])))
-        if text in haystack:
+        if _matches(haystack, terms):
             summary = health_content.recipe_summary(dish)
             if role != "kitchen":
                 summary["my"] = safety.evaluate_dish(resident, dish,
                                                      quota_available=storage.quota_available(db, resident["id"], day))
             recipes.append(summary)
     videos = [ _video_summary(video) for video in VIDEOS
-               if text in _norm(video["title"] + video["summary"] + " ".join(video["topics"])) ]
+               if _matches(_norm(video["title"] + video["summary"] + " ".join(video["topics"])), terms) ]
     return {"query": query, "articles": articles[:12], "recipes": recipes[:12], "videos": videos[:8]}
 
 

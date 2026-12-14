@@ -22,6 +22,7 @@ node tests/browser.mjs
 
 - 不提交 `data/`、`dist/`、`.tmp/`、`node_modules/` 或任何真实机构/长者数据；
 - 涉及安全过滤的改动必须补充 `tests/test_safety.py` 或 `tests/test_api.py` 的回归用例；
+- 涉及 AI 助手、提示词、上下文或私密留言的改动必须补充 `tests/test_assistant.py`，并验证急症/用药/过敏/越权拦截；
 - 涉及模型/候选集/指标的改动必须同步 `docs/experiment.md` 与 `backend/experiment_report.json`；
 - 涉及照片、视频或开源项目的改动必须更新 `docs/photos.md` 或 `docs/references.md`；
 - 不要用公开数据宣称临床效果；所有演示数据必须明确标注为非真实数据。
