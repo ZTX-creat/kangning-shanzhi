@@ -13,8 +13,8 @@ v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际�
 
 | 入口 | 核心能力 |
 | --- | --- |
-| 个人端（长者 / 家属） | 首页、三餐计划与实际饮食记录；菜谱、健康知识、小课堂；家人协助与按项授权；送餐 / 社区助餐与取餐码；关怀留言与心愿；问膳知 AI |
-| 供餐机构端 | 机构入驻申请；菜品与每日菜单；订单履约；供餐统计 |
+| 个人端（长者 / 家属） | 完整 / 简洁首页、三餐计划与实际饮食记录；菜谱与菜谱详情；健康知识、小课堂；家人协助与按项授权；送餐 / 社区助餐与取餐码；关怀留言与心愿；问膳知 AI；营养师服务与机构绑定 |
+| 养老院 / 供餐机构端 | 机构入驻申请；菜品、每日菜单、订单与供餐统计；养老院另有高级护理与特殊配餐、特殊餐双标签、未选餐与配餐核对、住户心愿回复、营养师关联 |
 | 营养师端 | 营养师注册；服务用户授权；健康补充审核；菜品信息核对与菜单适配评估；知识与小课堂 |
 | 管理端 | 平台概览；账号与角色；营养师资质与机构入驻审核；机构管理与绑定申请；分类、内容治理与操作日志 |
 
@@ -29,13 +29,123 @@ v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际�
 | 营养师端 | 营养缺口分析；菜单覆盖与配餐备注；营养相近替代规则审核；治疗饮食弹性配额；重点长者档案复核；知识/菜谱审核 |
 | 管理端 | 安全/业务 KPI；推荐治理与模型切换；ALS/BPR/NCF 离线实验；配额与菜单参数；官方内容导入、来源/审核/过期治理；审核日志 |
 
-## 界面
+## 功能展示
 
-| 账号端 · 居家首页 | 账号端 · 家庭协助 |
+> 以下截图来自本地演示数据库；姓名、订单与业务数据均为虚构示例。
+
+### 账号入口与个人端
+
+| 登录入口 | 机构入驻申请 |
 | --- | --- |
-| ![账号端居家首页](docs/screenshots/account-home-desktop.png) | ![账号端家庭协助](docs/screenshots/account-assist-mobile.png) |
+| ![登录入口](docs/screenshots/account-login.png) | ![机构入驻申请](docs/screenshots/account-supplier-apply.png) |
 
-| 居家膳食首页 · 手机（演示角色切换模式） | 居家膳食首页 · 桌面（演示角色切换模式） |
+| 营养师注册申请 | 个人首页 · 居家饮食 |
+| --- | --- |
+| ![营养师注册申请](docs/screenshots/account-nutrition-apply.png) | ![个人首页](docs/screenshots/account-home-desktop.png) |
+
+| 简洁首页模式 | 三餐日历与计划 |
+| --- | --- |
+| ![简洁首页模式](docs/screenshots/account-home-simple.png) | ![三餐日历与计划](docs/screenshots/account-calendar.png) |
+
+| 实际饮食记录 | 我的膳食计划 |
+| --- | --- |
+| ![实际饮食记录](docs/screenshots/account-records.png) | ![我的膳食计划](docs/screenshots/account-plans.png) |
+
+| 分类菜谱 | 菜谱详情、收藏 / 点赞与饮食限制核对 |
+| --- | --- |
+| ![分类菜谱](docs/screenshots/account-recipes.png) | ![菜谱详情](docs/screenshots/account-recipe-detail.png) |
+
+| 家人协助与授权 | 家属协助视图 · 手机 |
+| --- | --- |
+| ![家人协助与授权](docs/screenshots/account-family.png) | ![家属协助视图](docs/screenshots/account-assist-mobile.png) |
+
+| 机构助餐与就餐方式选择 | 助餐订单、送餐进度与取餐码 |
+| --- | --- |
+| ![机构助餐选择](docs/screenshots/account-service.png) | ![助餐订单](docs/screenshots/account-orders.png) |
+
+| 健康档案、过敏与禁忌补充 | 院内选餐（绑定养老院） |
+| --- | --- |
+| ![健康档案](docs/screenshots/account-health.png) | ![院内选餐](docs/screenshots/account-menu.png) |
+
+| 饮食知识 | 饮食小课堂 |
+| --- | --- |
+| ![饮食知识](docs/screenshots/account-knowledge.png) | ![饮食小课堂](docs/screenshots/account-lessons.png) |
+
+| 问膳知 AI 安全问答 | 关怀留言 |
+| --- | --- |
+| ![问膳知 AI](docs/screenshots/account-ai.png) | ![关怀留言](docs/screenshots/account-care.png) |
+
+| 我的心愿与院方回复 | 营养师服务授权 |
+| --- | --- |
+| ![我的心愿](docs/screenshots/account-wish.png) | ![营养师服务](docs/screenshots/account-nutrition-services.png) |
+
+| 机构查询与绑定 | 全部功能入口 |
+| --- | --- |
+| ![机构查询与绑定](docs/screenshots/account-institutions.png) | ![全部功能入口](docs/screenshots/account-all.png) |
+
+### 养老院 / 供餐机构端
+
+| 今日供餐工作台 · 订单、餐次与菜品需求 | 管理菜品 |
+| --- | --- |
+| ![今日供餐工作台](docs/screenshots/supplier-workbench.png) | ![管理菜品](docs/screenshots/supplier-products.png) |
+
+| 发布每日菜单 | 处理订单 · 接单、备餐、出餐、取餐核销 |
+| --- | --- |
+| ![发布每日菜单](docs/screenshots/supplier-menu.png) | ![处理订单](docs/screenshots/supplier-orders.png) |
+
+| 高级护理与特殊配餐 · 特殊餐筛选 | 特殊餐双标签打印与核对 |
+| --- | --- |
+| ![高级护理与特殊配餐](docs/screenshots/supplier-care-special.png) | ![特殊餐双标签](docs/screenshots/supplier-special-labels.png) |
+
+| 未选餐看板 | 配餐核对 · 午餐订单与餐食要求 |
+| --- | --- |
+| ![未选餐看板](docs/screenshots/supplier-ward.png) | ![配餐核对](docs/screenshots/supplier-ward-orders.png) |
+
+| 住户心愿与回复 | 营养师关联确认 |
+| --- | --- |
+| ![住户心愿](docs/screenshots/supplier-wishes.png) | ![营养师关联](docs/screenshots/supplier-nutrition-link.png) |
+
+### 营养师端
+
+| 专业服务工作台 | 服务用户 |
+| --- | --- |
+| ![营养师工作台](docs/screenshots/nutrition-workbench.png) | ![服务用户](docs/screenshots/nutrition-people.png) |
+
+| 健康补充审核 | 菜品信息核对 |
+| --- | --- |
+| ![健康补充审核](docs/screenshots/nutrition-submissions.png) | ![菜品信息核对](docs/screenshots/nutrition-dishes.png) |
+
+| 菜单适配评估 | 饮食知识与小课堂 |
+| --- | --- |
+| ![菜单适配评估](docs/screenshots/nutrition-assessment.png) | ![饮食知识与小课堂](docs/screenshots/nutrition-content.png) |
+
+| 养老院服务关系 |
+| --- |
+| ![养老院服务关系](docs/screenshots/nutrition-institutions.png) |
+
+### 管理端
+
+| 平台概览 | 账号与角色 |
+| --- | --- |
+| ![平台概览](docs/screenshots/admin-overview.png) | ![账号与角色](docs/screenshots/admin-users.png) |
+
+| 营养师资质审核 | 机构入驻审核 |
+| --- | --- |
+| ![营养师资质审核](docs/screenshots/admin-nutrition.png) | ![机构入驻审核](docs/screenshots/admin-suppliers.png) |
+
+| 机构管理 | 绑定申请审核 |
+| --- | --- |
+| ![机构管理](docs/screenshots/admin-institutions.png) | ![绑定申请审核](docs/screenshots/admin-bindings.png) |
+
+| 内容审核与违规处理 | 操作日志 |
+| --- | --- |
+| ![内容审核与违规处理](docs/screenshots/admin-content.png) | ![操作日志](docs/screenshots/admin-logs.png) |
+
+### 院内六角色演示模式（`SHANZHI_ACCOUNT_PORTAL=0`）
+
+默认账号入口下的养老院端已整合护理、特殊配餐与心愿处理；这里保留原六角色演示外壳的界面。
+
+| 居家膳食首页 · 手机 | 居家膳食首页 · 桌面 |
 | --- | --- |
 | ![居家膳食首页手机](docs/screenshots/daily-home-mobile.png) | ![居家膳食首页桌面](docs/screenshots/daily-home-desktop.png) |
 
@@ -43,21 +153,25 @@ v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际�
 | --- | --- |
 | ![长者选餐](docs/screenshots/elder-menu.png) | ![护理总览](docs/screenshots/care-overview.png) |
 
-| 配餐端 · 份数与库存分层 | 管理端 · 实验与安全审计 |
+| 配餐端 · 份数与库存分层 | 管理端 · ALS / BPR / NCF 离线实验与安全审计 |
 | --- | --- |
 | ![配餐汇总](docs/screenshots/kitchen-demand.png) | ![算法实验](docs/screenshots/experiment.png) |
 
-| 长者端 · 健康知识与菜谱 | 护理端 · 健康教育推送 |
+| 健康知识与菜谱 | 护理端 · 健康教育推送 |
 | --- | --- |
 | ![健康知识](docs/screenshots/health-knowledge.png) | ![护理教育](docs/screenshots/care-education.png) |
 
-| 菜谱详情 · “我能吃吗” | 管理端 · 内容来源与审核 |
+| 菜谱详情与安全校验 | 管理端 · 内容审核与违规处理 |
 | --- | --- |
 | ![菜谱详情](docs/screenshots/health-recipe.jpg) | ![内容治理](docs/screenshots/content-governance.png) |
 
-| 长者/护理 · AI 菜单与安全问答 | 护理 · 私密关怀留言 |
+| 问膳知 AI 菜单与安全问答 | 私密关怀留言 |
 | --- | --- |
 | ![AI 助手](docs/screenshots/assistant.jpg) | ![私密留言](docs/screenshots/care-messages.png) |
+
+| 管理端 · 官方内容受控导入 |
+| --- |
+| ![官方内容受控导入](docs/screenshots/content-import.jpg) |
 
 ## 快速启动
 
@@ -222,6 +336,7 @@ docs/
   assistant.md     AI 助手的 DeepSeek 配置、上下文、安全边界、API 与测试
   clinical-boundaries.md  临床边界与上线清单
   references.md    参考的高星开源项目与采用边界
+  screenshots/     各角色主要功能截图（见上方“功能展示”）
 tests/
   test_api.py      角色权限、下单/代选/调整/特殊餐/搜索/配额/发布
   test_daily.py    居家计划/订单/记录、供货、授权与复核、居家 AI 历史
@@ -290,6 +405,7 @@ Food.com 数据不随仓库分发；只需准备 `RAW_interactions.csv`、`RAW_r
 
 - **v2.0.0**：默认账号入口与居家/院内膳食协同；家人协助与按项授权、送餐/社区助餐与取餐码、机构与营养师注册审核、管理端。设计与验证见 [docs/user-v2.0-plan.md](docs/user-v2.0-plan.md) 与 [docs/audit.md](docs/audit.md)。
 - **v1.3.0 / v1.2.0 / v1.1.0**：官方健康内容受控导入、DeepSeek AI 助手与私密关怀留言、健康知识/菜谱库/内容治理。
+- **2026-12-15**：居家首页增加「简洁首页」切换；补充账号端、机构端、营养师端、管理端主要功能截图。
 - 基线版本存在实验模型覆盖不足、测试临时目录权限失败、长者端缺少搜索三档/视频/配额、护理与配餐协同流程缺失等问题。本版本已补齐上述能力；详细变更和验证结果见 `docs/audit.md`。
 
 ## 许可证与致谢
