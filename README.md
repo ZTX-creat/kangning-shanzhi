@@ -13,9 +13,9 @@ v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际�
 
 | 入口 | 核心能力 |
 | --- | --- |
-| 个人端（长者 / 家属） | 完整 / 简洁首页、三餐计划与实际饮食记录；菜谱与菜谱详情；健康知识、小课堂；家人协助与按项授权；送餐 / 社区助餐与取餐码；关怀留言与心愿；问膳知 AI；营养师服务与机构绑定 |
+| 个人端（长者 / 家属） | 居家 / 院内首页与简洁首页、自动定位下一可订日的院内推荐；三餐计划与实际饮食记录；院内选餐的推荐理由与「只看推荐」筛选；菜谱与菜谱详情；健康知识、小课堂；家人协助与按项授权；送餐 / 社区助餐与取餐码；关怀留言与心愿；问膳知 AI；营养师服务与机构绑定；可搜索的全部功能入口 |
 | 养老院 / 供餐机构端 | 机构入驻申请；菜品、每日菜单、订单与供餐统计；养老院另有高级护理与特殊配餐、特殊餐双标签、未选餐与配餐核对、住户心愿回复、营养师关联 |
-| 营养师端 | 营养师注册；服务用户授权；健康补充审核；菜品信息核对与菜单适配评估；知识与小课堂 |
+| 营养师端 | 营养师注册；服务用户授权；健康补充审核；菜品信息核对；菜单适配评估（整餐营养分析与每日目标对照）；知识与小课堂 |
 | 管理端 | 平台概览；账号与角色；营养师资质与机构入驻审核；机构管理与绑定申请；分类、内容治理与操作日志 |
 
 演示角色切换入口（`SHANZHI_ACCOUNT_PORTAL=0`）保留六个角色工作台：
@@ -43,29 +43,33 @@ v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际�
 | --- | --- |
 | ![营养师注册申请](docs/screenshots/account-nutrition-apply.png) | ![个人首页](docs/screenshots/account-home-desktop.png) |
 
-| 简洁首页模式 | 三餐日历与计划 |
+| 绑定养老院首页 · 自动推荐下一可订日 | 简洁首页模式 |
 | --- | --- |
-| ![简洁首页模式](docs/screenshots/account-home-simple.png) | ![三餐日历与计划](docs/screenshots/account-calendar.png) |
+| ![绑定养老院首页](docs/screenshots/account-home-bound.png) | ![简洁首页模式](docs/screenshots/account-home-simple.png) |
 
-| 实际饮食记录 | 我的膳食计划 |
+| 三餐日历与计划 | 实际饮食记录 |
 | --- | --- |
-| ![实际饮食记录](docs/screenshots/account-records.png) | ![我的膳食计划](docs/screenshots/account-plans.png) |
+| ![三餐日历与计划](docs/screenshots/account-calendar.png) | ![实际饮食记录](docs/screenshots/account-records.png) |
 
-| 分类菜谱 | 菜谱详情、收藏 / 点赞与饮食限制核对 |
+| 我的膳食计划 | 分类菜谱 |
 | --- | --- |
-| ![分类菜谱](docs/screenshots/account-recipes.png) | ![菜谱详情](docs/screenshots/account-recipe-detail.png) |
+| ![我的膳食计划](docs/screenshots/account-plans.png) | ![分类菜谱](docs/screenshots/account-recipes.png) |
 
-| 家人协助与授权 | 家属协助视图 · 手机 |
+| 菜谱详情、收藏 / 点赞与限制核对 | 院内选餐 · 智能推荐与推荐理由 |
 | --- | --- |
-| ![家人协助与授权](docs/screenshots/account-family.png) | ![家属协助视图](docs/screenshots/account-assist-mobile.png) |
+| ![菜谱详情](docs/screenshots/account-recipe-detail.png) | ![院内选餐](docs/screenshots/account-menu.png) |
 
-| 机构助餐与就餐方式选择 | 助餐订单、送餐进度与取餐码 |
+| 院内推荐 · 只看推荐 | 家人协助与授权 |
 | --- | --- |
-| ![机构助餐选择](docs/screenshots/account-service.png) | ![助餐订单](docs/screenshots/account-orders.png) |
+| ![院内推荐只看推荐](docs/screenshots/account-menu-recommended.png) | ![家人协助与授权](docs/screenshots/account-family.png) |
 
-| 健康档案、过敏与禁忌补充 | 院内选餐（绑定养老院） |
+| 家属协助视图 · 手机 | 机构助餐与就餐方式选择 |
 | --- | --- |
-| ![健康档案](docs/screenshots/account-health.png) | ![院内选餐](docs/screenshots/account-menu.png) |
+| ![家属协助视图](docs/screenshots/account-assist-mobile.png) | ![机构助餐选择](docs/screenshots/account-service.png) |
+
+| 助餐订单、送餐进度与取餐码 | 健康档案、过敏与禁忌补充 |
+| --- | --- |
+| ![助餐订单](docs/screenshots/account-orders.png) | ![健康档案](docs/screenshots/account-health.png) |
 
 | 饮食知识 | 饮食小课堂 |
 | --- | --- |
@@ -79,9 +83,13 @@ v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际�
 | --- | --- |
 | ![我的心愿](docs/screenshots/account-wish.png) | ![营养师服务](docs/screenshots/account-nutrition-services.png) |
 
-| 机构查询与绑定 | 全部功能入口 |
+| 机构查询与绑定 | 全部功能 · 分组与搜索 |
 | --- | --- |
-| ![机构查询与绑定](docs/screenshots/account-institutions.png) | ![全部功能入口](docs/screenshots/account-all.png) |
+| ![机构查询与绑定](docs/screenshots/account-institutions.png) | ![全部功能](docs/screenshots/account-all.png) |
+
+| 全部功能 · 搜索「订餐」 |
+| --- |
+| ![全部功能搜索](docs/screenshots/account-all-search.png) |
 
 ### 养老院 / 供餐机构端
 
@@ -115,13 +123,13 @@ v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际�
 | --- | --- |
 | ![健康补充审核](docs/screenshots/nutrition-submissions.png) | ![菜品信息核对](docs/screenshots/nutrition-dishes.png) |
 
-| 菜单适配评估 | 饮食知识与小课堂 |
+| 菜单适配评估 · 整餐营养分析（实际饮食与计划） | 菜单适配评估 · 整餐营养分析（已订餐食与计划） |
 | --- | --- |
-| ![菜单适配评估](docs/screenshots/nutrition-assessment.png) | ![饮食知识与小课堂](docs/screenshots/nutrition-content.png) |
+| ![整餐营养分析 · 实际饮食与计划](docs/screenshots/nutrition-assessment.png) | ![整餐营养分析 · 已订餐食与计划](docs/screenshots/nutrition-assessment-orders.png) |
 
-| 养老院服务关系 |
-| --- |
-| ![养老院服务关系](docs/screenshots/nutrition-institutions.png) |
+| 饮食知识与小课堂 | 养老院服务关系 |
+| --- | --- |
+| ![饮食知识与小课堂](docs/screenshots/nutrition-content.png) | ![养老院服务关系](docs/screenshots/nutrition-institutions.png) |
 
 ### 管理端
 
@@ -255,6 +263,7 @@ npm run dev
 1. 用 `zhang / 123456` 登录：在「首页」查看今日三餐与下一步，安排膳食计划、记录实际饮食；在「菜谱 / 健康」查看菜谱与已审核知识；在「家人」邀请家人并按项授权（代订餐、代记饮食等）；在机构助餐中选择送餐到家或社区就餐并查看订单进度。
 2. 用 `admin / admin123` 登录：审核机构入驻与营养师注册申请，查看机构、绑定申请、内容治理与操作日志。
 3. 登录页可自助注册供餐机构 / 营养师账号；演示数据与角色权限均为虚构示例和本地演示实现。
+4. 「全部功能」支持按关键词搜索；院内选餐可点「只看推荐」查看推荐理由；绑定养老院的首页会自动展示下一可订餐日的院内推荐；营养师端「菜单适配评估」会汇总实际饮食、订餐和计划的整餐营养，并与每日目标对照。
 
 ### 演示角色切换模式（`SHANZHI_ACCOUNT_PORTAL=0`）
 
@@ -317,6 +326,8 @@ backend/
   daily.py         居家三餐计划/实际记录/家人授权/助餐进度
   unified.py       账号模式与 AI/私密留言/护理看板/旧库迁移的整合路由
   accounts/        账号、JWT、机构、供餐、营养师、家属与管理端（SQLAlchemy）
+  accounts/demo_week.py  本地演示数据刷新（8 天菜单、演示用户、订单与营养授权）
+  accounts/services/meal_analysis.py  整餐营养分析（实际饮食、订餐、计划与每日目标）
 src/
   main.ts          按 /api/health 选择账号入口或演示入口
   Account.vue      默认账号入口：登录/注册与个人端
@@ -324,7 +335,7 @@ src/
   management.js / nutrition.js / supplier.js  管理端 / 营养师端 / 机构端
   App.vue          六角色演示外壳（`SHANZHI_ACCOUNT_PORTAL=0`）
   views/           Personal / Daily / Meals / Letters / HealthHub / Assistant / Care /
-                   Kitchen / Governance / ContentStudio 等
+                   Kitchen / Governance / ContentStudio / FeatureIndex 等
   components/      DailyNav、DishCard、TrayPanel、SupplyDesk、Sheet、VideoPlayer、TrendChart
   lib/             API、格式化、语音、daily 数据类型
 docs/
@@ -349,6 +360,7 @@ tests/
   test_experiment.py   BPR/NCF/ALS 可复现性与报告核对
   browser.mjs      演示外壳的 Playwright 验收
   account.mjs / care.mjs / shanzhi.mjs  账号端人工验收脚本（需本地账号清单）
+  meal-flow.mjs    推荐理由、整餐营养分析与订单履约端到端验收（需本地账号清单）
 ```
 
 ## 检查
@@ -364,6 +376,16 @@ node tests/browser.mjs
 浏览器测试使用本机 Chrome/Edge、Playwright 和独立临时数据库；需要可写临时目录。若在受限沙箱中运行，需允许 Playwright 启动浏览器子进程。
 
 对应的 npm 脚本为 `npm run test:api` 与 `npm run test:ui`。账号端的 `tests/account.mjs`、`tests/care.mjs`、`tests/shanzhi.mjs` 是针对独立测试库（默认 `http://127.0.0.1:8197`）的人工脚本，需要传入本地账号清单文件（不入库）并自行启动服务；`node tests/browser.mjs` 会自动使用隔离数据库并覆盖演示入口流程。
+
+账号端新增的 `tests/meal-flow.mjs` 同样使用独立测试库（默认 `http://127.0.0.1:8197`）和本地账号清单，清单需要包含 `养老院用户`、`康宁颐养院`、`陈营养师` 三类标签；它覆盖健康补充审核、推荐理由、订餐与履约、整餐营养分析、实际饮食记录以及「全部功能」搜索和「只看推荐」界面。运行前需要已补齐未来菜单的演示数据。
+
+演示数据刷新（仅修改本机 `data/` 下的本地演示库）：
+
+```powershell
+python -m backend.accounts.demo_week
+```
+
+该脚本补齐未来 8 天菜单、示例居家 / 院内用户、膳食计划、饮食记录、演示订单与营养授权；它依赖已准备好的演示机构与营养师账号（`kangning`、`nuanxin`、`yingyang02-04` 等），不会为全新克隆创建基础账号。全新克隆可先通过「机构入驻 / 营养师注册」和管理端审核创建演示机构、营养师，再使用基础种子账号。
 
 离线实验（需要自行准备 Food.com CSV；运行 Web 服务不需要）：
 
@@ -405,7 +427,7 @@ Food.com 数据不随仓库分发；只需准备 `RAW_interactions.csv`、`RAW_r
 
 - **v2.0.0**：默认账号入口与居家/院内膳食协同；家人协助与按项授权、送餐/社区助餐与取餐码、机构与营养师注册审核、管理端。设计与验证见 [docs/user-v2.0-plan.md](docs/user-v2.0-plan.md) 与 [docs/audit.md](docs/audit.md)。
 - **v1.3.0 / v1.2.0 / v1.1.0**：官方健康内容受控导入、DeepSeek AI 助手与私密关怀留言、健康知识/菜谱库/内容治理。
-- **2026-12-15**：居家首页增加「简洁首页」切换；补充账号端、机构端、营养师端、管理端主要功能截图。
+- **2026-12-15**：居家首页增加「简洁首页」切换、院内推荐自动定位下一可订日、推荐理由与「只看推荐」筛选；「全部功能」支持分组搜索；营养师端增加整餐营养分析与每日目标对照；新增 `demo_week` 演示数据刷新脚本和 `meal-flow.mjs` 端到端验收；README 补充各角色主要功能截图。
 - 基线版本存在实验模型覆盖不足、测试临时目录权限失败、长者端缺少搜索三档/视频/配额、护理与配餐协同流程缺失等问题。本版本已补齐上述能力；详细变更和验证结果见 `docs/audit.md`。
 
 ## 许可证与致谢

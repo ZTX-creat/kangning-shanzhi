@@ -204,6 +204,12 @@ AI 回答不替用户下单、不修改医嘱/档案；急症、用药、提示�
 
 `/api/daily` 的计划、订单、记录分表保存，变更携带 `revision` 做并发检查，冲突返回 `409`；`POST /api/daily/supply` 需要 `role=kitchen`，取餐时必须核对取餐码。账号与授权细节以 `backend/accounts/`、`backend/daily.py` 与 `tests/test_daily.py` 为准。
 
+### 推荐理由与整餐营养分析（2026-12-15）
+
+- `GET /dining/menus/{elder_id}?menu_date=` 的菜品增加 `recommended` 与 `reasons`：`recommended` 标记当前档案安全候选内排序前 3 名，`reasons` 最多返回 2 条可读理由，无理由时回退为“已按档案筛选，综合排序靠前”；
+- `GET /nutrition/assessment/{profile_id}?menu_date=` 新增 `analysis`：`targets` 为能量、蛋白质、钠的每日目标，`rows` 按 `source`（`actual | order | plan`）和餐次给出 `foods`、`warnings`、`totals`（能量、蛋白质、脂肪、碳水、钠）；任一条目缺少某营养字段时该组该字段返回 `null`；存在待核实健康补充时返回提示并暂缓候选推荐；
+- 「全部功能」分组 / 搜索为前端 `src/views/FeatureIndex.vue`，不新增后端接口。
+
 ## 餐次与截止
 
 | 餐次 | 供餐 | 截止 |
