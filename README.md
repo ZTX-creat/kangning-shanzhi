@@ -204,6 +204,8 @@ npm run build
 | wang | 123456 | 长者（王伯伯） |
 | admin | admin123 | 系统管理员 |
 
+完整演示账号（含机构、营养师、家属与批量院内用户）及跨角色演示说明见 [docs/demo-accounts.md](docs/demo-accounts.md)。该清单对应作者本地演示数据库；仓库不包含该数据库，克隆后默认只初始化基础种子账号（`admin`、`nurse01`、`cater01`、`zhang`、`wang`），机构、营养师等账号可通过注册审核流程创建。
+
 供餐机构在登录页点「机构入驻」、营养师点「营养师注册」提交申请，由管理员在管理端审核。`data/`、`dist/`、`.tmp/`、`.env`、旧原型 `yishan/` 与设计工作目录 `codex006/` 均不入库；账号、密码与默认 JWT 密钥仅用于本地演示。
 
 ### DeepSeek AI 配置
@@ -340,6 +342,7 @@ src/
   lib/             API、格式化、语音、daily 数据类型
 docs/
   user-v2.0-plan.md  用户端 v2.0 改版方案
+  demo-accounts.md  本地演示账号与跨角色演示说明
   experiment.md    模型协议、指标、公平性与局限
   photos.md        菜品图片来源与新增菜品图片复用说明
   contract.md      API/状态契约
