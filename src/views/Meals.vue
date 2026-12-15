@@ -113,8 +113,8 @@ onMounted(()=>{
     <div class="risk" v-if="s.warning||s.rows.some(r=>r.planned?.items.some(i=>!i.eligible))">
       {{s.warning||'已有计划中的菜品需要重新核对'}}<button @click="go('health')">查看档案</button>
     </div>
-    <div v-if="!picker" :class="home?'overview':'calendar'">
-      <section v-if="home" class="feature">
+    <div v-if="!picker" :class="home&&!simple?'overview':'calendar'">
+      <section v-if="home&&!simple" class="feature">
         <div v-if="images.length" class="foodphoto" :class="{single:images.length===1}">
           <img v-for="d in images" :key="d.id" :src="d.image" :alt="d.name">
         </div>
@@ -154,6 +154,7 @@ onMounted(()=>{
       </section>
     </div>
     <section v-if="home" class="quick">
+      <button v-if="simple" @click="go(s.bound?'menu':'recipes',s.day,s.focus)"><Utensils/>{{s.bound?'院内选餐':'挑选菜谱'}}<ChevronRight/></button>
       <template v-if="!s.bound&&!simple">
         <button @click="go('recipes')"><ChefHat/>自己做饭<ChevronRight/></button>
         <button @click="go('service',s.day,slot,'delivery')"><Bike/>送餐到家<ChevronRight/></button>
@@ -163,14 +164,14 @@ onMounted(()=>{
       <button @click="go('knowledge')"><BookOpen/>健康知识<ChevronRight/></button>
       <button @click="go('ask')"><Bot/>问膳知 AI<ChevronRight/></button>
     </section>
-    <div class="partners" v-if="home||calendar">
+    <div class="partners" v-if="calendar||(home&&!simple)">
       <button @click="go('food')"><ClipboardList/>饮食安排</button>
       <button @click="go('orders')">订单进度<ChevronRight/></button>
       <button @click="go('well')"><HeartPulse/>健康服务</button>
       <button @click="go('care')">关怀留言<ChevronRight/></button>
       <button v-if="s.bound" @click="go('wishes')">我的心愿<ChevronRight/></button>
-      <button v-if="home" @click="compact">{{simple?'完整首页':'简洁首页'}}</button>
     </div>
+    <button v-if="home" class="soft" :aria-pressed="simple" @click="compact"><LayoutGrid/>{{simple?'恢复完整首页':'简洁首页'}}</button>
     <section v-if="s.intake&&(s.intake.count||s.intake.missing.length)&&(!home||!simple)" class="szTotals">
       <h2>{{s.day===s.today?'今日':s.day}}实际摄入估算</h2>
       <div v-if="s.intake.count" class="inline between">
