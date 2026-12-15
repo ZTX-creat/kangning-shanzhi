@@ -8,6 +8,8 @@ import {
 import Sheet from './components/Sheet.vue'
 import VideoPlayer from './components/VideoPlayer.vue'
 import PersonalView from './views/PersonalView.vue'
+import Daily from './views/Daily.vue'
+import DailyNav from './components/DailyNav.vue'
 import HealthHubView from './views/HealthHubView.vue'
 import AssistantPanel from './views/AssistantPanel.vue'
 import CareView from './views/CareView.vue'
@@ -29,20 +31,21 @@ function addDays(value: string, days: number): string {
   return date.toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' })
 }
 
-const storedRole = localStorage.getItem('kangning-role') as Role | null
+const params = new URLSearchParams(location.search)
+const work = ref(params.has('work'))
+const storedRole = (work.value && (params.get('role') || localStorage.getItem('kangning-role'))) as Role | null
 const role = ref<Role>(storedRole && ['elder', 'family', 'care', 'kitchen', 'dietitian', 'admin'].includes(storedRole)
   ? storedRole : 'elder')
-const resident = ref(Number(localStorage.getItem('kangning-resident')) || 1)
-const date = ref(addDays(todayIso, 1))
-const meal = ref<Meal>('lunch')
-const page = ref<PersonalPage>('menu')
+const resident = ref(Number(params.get('who') || localStorage.getItem('kangning-resident')) || 1)
+const date = ref(params.get('date') || addDays(todayIso, 1))
+const meal = ref<Meal>((params.get('meal') as Meal) || 'lunch')
 const state = shallowRef<State>()
 const busy = ref(false)
 const loading = ref(true)
 const error = ref('')
 const toast = ref('')
 const dialog = ref<'role' | 'resident' | ''>('')
-const large = ref(localStorage.getItem('kangning-font') === 'large')
+const large = ref(localStorage.getItem('kangning-font') === 'large' || localStorage.getItem('daily-large') === 'true')
 const speaking = ref(false)
 const video = ref<{ id: string; auto: boolean } | null>(null)
 let toastTimer: number | undefined
@@ -88,6 +91,8 @@ const personalTabs = [
   { id: 'profile', label: '档案', icon: BookHeart },
 ] as const
 
+const page = ref<PersonalPage>(personalTabs.find(item => item.id === params.get('view'))?.id ?? 'menu')
+
 async function notify(text: string) {
   toast.value = text
   window.clearTimeout(toastTimer)
@@ -105,6 +110,7 @@ async function load(context: Context = ctx.value) {
     error.value = ''
     localStorage.setItem('kangning-role', role.value)
     localStorage.setItem('kangning-resident', String(resident.value))
+    if (role.value === 'elder') localStorage.setItem('daily-actor', String(resident.value))
     useLarge()
   } catch (e) {
     error.value = errorMessage(e)
@@ -166,10 +172,11 @@ async function search(text: string): Promise<SearchResult | null> {
 }
 
 function useLarge() {
-  document.documentElement.classList.toggle('large-text', personal.value && large.value)
+  document.documentElement.classList.toggle('large-text', work.value && personal.value && large.value)
 }
 watch([large, personal], () => {
   localStorage.setItem('kangning-font', large.value ? 'large' : 'normal')
+  localStorage.setItem('daily-large', String(large.value))
   useLarge()
 })
 
@@ -239,11 +246,45 @@ function messageFrom(errorValue: unknown): string {
   return errorMessage(errorValue)
 }
 
+const dailyStart = ref('首页')
+const calendarDay = ref('')
+function dailyPage(tab: string) {
+  if (busy.value) return
+  stopSpeech()
+  dialog.value = ''
+  video.value = null
+  toast.value = ''
+  dailyStart.value = tab
+  calendarDay.value = tab === '三餐' ? date.value : ''
+  work.value = false
+  state.value = undefined
+  history.replaceState(null, '', '/')
+  useLarge()
+  window.scrollTo(0,0)
+}
+
+async function enterService(href: string) {
+  if (busy.value) return
+  const target = new URL(href, location.origin)
+  const query = target.searchParams
+  history.pushState(null, '', target)
+  work.value = true
+  role.value = roleTabs.find(t=>t.id===query.get('role'))?.id ?? 'elder'
+  resident.value = Number(query.get('who')) || 1
+  date.value = query.get('date') || addDays(todayIso,1)
+  meal.value = (query.get('meal') as Meal) || 'lunch'
+  page.value = personalTabs.find(t=>t.id===query.get('view'))?.id ?? 'menu'
+  window.scrollTo(0,0)
+  await load()
+}
+function restoreRoute() { location.reload() }
 onMounted(() => {
-  load()
+  if (work.value) load()
+  window.addEventListener('popstate',restoreRoute)
   stopWatch = watchSpeaking(value => { speaking.value = value })
 })
 onBeforeUnmount(() => {
+  window.removeEventListener('popstate',restoreRoute)
   window.clearTimeout(toastTimer)
   stopWatch?.()
   window.clearInterval(speakingTimer)
@@ -252,16 +293,19 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <Daily v-if="!work" :start="dailyStart" :calendar-day="calendarDay" v-model:large="large" @service="enterService"/>
+  <template v-else>
   <a class="skip-link" href="#main">跳到主要内容</a>
-  <div class="app">
+  <div class="app" :class="{integrated:role==='elder'}">
     <header class="topbar">
       <div class="wrap topbar-inner">
-        <button class="brand" aria-label="膳知首页" @click="personal ? go('menu') : undefined">
+        <a href="/" class="brand" aria-label="膳知首页" style="text-decoration:none" @click.prevent="dailyPage('首页')">
           <img src="/art/mark.svg" alt="" width="40" height="40" />
           <span>膳知<small>康宁颐养院 · 膳食协同</small></span>
-        </button>
+        </a>
 
-        <nav v-if="personal" class="topnav" aria-label="主要栏目">
+        <DailyNav v-if="role==='elder'" @navigate="dailyPage"/>
+        <nav v-if="personal" class="topnav" aria-label="院内服务">
           <button v-for="tab in personalTabs" :key="tab.id" :aria-current="page === tab.id ? 'page' : undefined"
             @click="go(tab.id)">
             <component :is="tab.icon" :size="17" />{{ tab.label }}
@@ -376,6 +420,7 @@ onBeforeUnmount(() => {
   <Transition name="toast">
     <div v-if="toast" class="toast" role="status"><Sparkles :size="16" />{{ toast }}</div>
   </Transition>
+  </template>
 </template>
 
 <style scoped>

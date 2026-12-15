@@ -1238,11 +1238,21 @@ def review_family_input(db, *, item_id: int, role: str, actor_resident: int,
     rows = [item for item in storage.get_family_inputs(db) if item.get("id") == item_id]
     require(rows, "找不到这条家属信息", 404)
     item = rows[0]
+    if item.get("restriction"):
+        require(item["status"] == "pending", "此条限制已审核")
+        person = resident_or_404(db, item["resident"])
+        person.get("pending_limits", {}).pop(str(item_id), None)
+        if status == "accepted":
+            field = item["restriction"]
+            update_profile(db, resident=person, role=role, actor_resident=actor_resident,
+                           changes={field: list(dict.fromkeys([*person[field], item["value"]]))})
+        else:
+            storage.save_resident(db, person)
     item["status"] = status
     item["reviewed_by"] = f"{role}:{actor_resident}"
     item["reviewed_at"] = _now_iso()
     storage.save_family_input(db, item)
-    if status == "accepted":
+    if status == "accepted" and not item.get("restriction"):
         resident = resident_or_404(db, item["resident"])
         tags = [tag for tag in item.get("tags", [])
                 if tag in {t for dish in CATALOG.values() for t in dish["tags"]}]

@@ -211,6 +211,11 @@ def evaluate_dish(
     if special_active:
         reasons.append(_reason("special", "本餐已有特殊餐医嘱，普通菜品不适用", True))
 
+    pending = set(resident.get("pending_limits", {}).values())
+    if pending:
+        resident = {**resident,
+                    "allergies": [*(resident.get("allergies") or []), *pending.intersection(ALLERGENS)],
+                    "taboos": [*(resident.get("taboos") or []), *pending.difference(ALLERGENS)]}
     allergens = _dish_allergens(dish) or []
     for allergen in sorted(set(resident.get("allergies") or []) & set(allergens),
                            key=lambda x: ALLERGENS.index(x) if x in ALLERGENS else 99):

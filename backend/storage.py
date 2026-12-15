@@ -42,6 +42,21 @@ TABLES = {
 }
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS daily_entries (
+    person INTEGER, day TEXT, meal TEXT, kind TEXT, revision INTEGER, data TEXT,
+    PRIMARY KEY(person, day, meal, kind)
+);
+CREATE TABLE IF NOT EXISTS daily_history (
+    id INTEGER PRIMARY KEY, person INTEGER, actor INTEGER, day TEXT, meal TEXT,
+    kind TEXT, revision INTEGER, data TEXT
+);
+CREATE TABLE IF NOT EXISTS daily_links (
+    owner INTEGER, helper INTEGER, status TEXT, scopes TEXT,
+    PRIMARY KEY(owner, helper)
+);
+CREATE TABLE IF NOT EXISTS daily_relations (
+    owner INTEGER, helper INTEGER, relation TEXT NOT NULL, PRIMARY KEY(owner,helper)
+);
 CREATE TABLE IF NOT EXISTS residents (
     id INTEGER PRIMARY KEY, data TEXT NOT NULL
 );

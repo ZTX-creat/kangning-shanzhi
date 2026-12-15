@@ -136,8 +136,34 @@ def _citation(cite: str, kind: str, item_id: Any, title: str, subtitle: str,
             "subtitle": subtitle, "action": action}
 
 
+def _home_context(db, resident, day, meal, message):
+    found = content_service.search_content(db, message, "elder", resident, day)
+    knowledge = found["articles"][:3]
+    citations = []
+    for article in knowledge:
+        article["cite"] = f"K{article['id']}"
+        citations.append(_citation(article["cite"], "article", article["id"],
+                                   article["title"], article["source"], "article"))
+    safe, excluded = [], []
+    for dish in CATALOG.values():
+        result = safety.evaluate_dish(resident, dish)
+        item = _dish_view(dish, result, f"D{dish['id']}")
+        (safe if result["status"] == "allowed" else excluded).append(item)
+    mentioned = _mentioned_dishes(message, resident, {})
+    safe.sort(key=lambda item: meal not in CATALOG[item["id"]]["meals"])
+    for item in (mentioned or safe)[:3]:
+        citations.append(_citation(item["cite"], "recipe", item["id"], item["name"], "家常菜谱", "recipe"))
+    return {
+        "home": True, "resident": _resident_view(resident), "date": day.isoformat(), "meal": meal,
+        "menu": {"safe": safe, "excluded": excluded, "mentioned": mentioned},
+        "knowledge": knowledge,
+    }, citations
+
+
 def _context(db, *, role: str, resident: dict[str, Any], day: Date, meal: str,
              message: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    if resident.get("home"):
+        return _home_context(db, resident, day, meal, message)
     menu = storage.get_menu(db, day.isoformat(), meal)
     items = list(menu.get("items", [])) if menu and menu.get("status") == "published" else []
     quota = storage.quota_available(db, resident["id"], day)
@@ -318,6 +344,8 @@ def _fallback(context: dict[str, Any], message: str) -> str:
         return f"{article['title']}：{article.get('summary', '')}\n来源：{article.get('source', '')}。"
     if safe:
         names = "、".join(item["name"] for item in safe[:5])
+        if context.get("home"):
+            return f"按已填写的限制筛选，家常菜谱中有：{names}。请核对实际食材和调料。"
         note = ""
         if excluded:
             note = f" 另有 {len(excluded)} 道菜被您的档案排除，系统不会推荐。"
@@ -363,7 +391,10 @@ def _postcheck(answer: str, context: dict[str, Any]) -> tuple[str, list[str]]:
 
 
 def _messages(context: dict[str, Any], history: list[dict[str, Any]], message: str) -> list[dict[str, Any]]:
-    messages = [{"role": "system", "content": SYSTEM},
+    system = SYSTEM
+    if context.get("home"):
+        system += "\n当前为居家本人，menu 是家常菜谱，不代表供餐或订单。不要引导到院内选餐、护理或加菜。"
+    messages = [{"role": "system", "content": system},
                 {"role": "system", "content": "<context>\n" + json.dumps(
                     context, ensure_ascii=False, separators=(",", ":")) + "\n</context>"}]
     for item in history[-6:]:
@@ -399,6 +430,18 @@ def _call_deepseek(messages: list[dict[str, Any]]) -> tuple[str, str]:
         raise AssistantUnavailable(f"DeepSeek 调用失败：{type(error).__name__}") from error
 
 
+def respond(context, history, message):
+    try:
+        raw, model = _call_deepseek(_messages(context, history, message))
+        answer, flags = _postcheck(raw, context)
+        mode = "deepseek"
+    except AssistantUnavailable:
+        answer, flags = _fallback(context, message), ["fallback"]
+        mode, model = "fallback", "rule"
+    answer, extra = _postcheck(answer, context)
+    return answer, flags + [flag for flag in extra if flag not in flags], mode, model
+
+
 def chat(db, *, role: str, resident: dict[str, Any], day: Date, meal: str,
          message: str) -> dict[str, Any]:
     if role not in ALLOWED_ROLES:
@@ -420,16 +463,7 @@ def chat(db, *, role: str, resident: dict[str, Any], day: Date, meal: str,
     else:
         context, citations = _context(db, role=role, resident=resident, day=day,
                                       meal=meal, message=message)
-        mode, model = "fallback", "rule"
-        try:
-            raw, model = _call_deepseek(_messages(context, history, message))
-            answer, flags = _postcheck(raw, context)
-            mode = "deepseek"
-        except AssistantUnavailable:
-            answer, flags = _fallback(context, message), ["fallback"]
-            mode = "fallback"
-        answer, extra = _postcheck(answer, context)
-        flags = flags + [flag for flag in extra if flag not in flags]
+        answer, flags, mode, model = respond(context, history, message)
 
     saved = storage.add_assistant_message(
         db, resident["id"], role, "assistant", answer,

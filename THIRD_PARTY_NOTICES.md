@@ -32,6 +32,34 @@ ALS/BPR/NCF 的公式与评测口径参考公开论文、[implicit](https://gith
 
 更多开源项目与采用边界见 [docs/references.md](docs/references.md)。
 
+## 颐膳 YiShan 原型
+
+`backend/accounts/` 与部分前端工作台脚本（`src/accountForms.js`、`src/management.js`、`src/nutrition.js`、`src/supplier.js` 及对应样式）移植并改编自本地旧原型“颐膳 YiShan”。原原型采用 MIT License，版权声明与许可全文如下：
+
+```text
+MIT License
+
+Copyright (c) 2026 颐膳 YiShan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## 运行时依赖
 
 FastAPI（MIT）、Vue（MIT）、Vite（MIT）、lucide（ISC）等依赖的许可证以各自发行包为准。

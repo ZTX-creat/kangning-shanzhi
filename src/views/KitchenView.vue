@@ -8,6 +8,7 @@ import {
 import { errorMessage, postAction } from '../lib/api'
 import DishCard from '../components/DishCard.vue'
 import Sheet from '../components/Sheet.vue'
+import SupplyDesk from '../components/SupplyDesk.vue'
 import {
   dietNames, mealNames, requestStatusNames, shortDate, statusNames, timeLeft,
 } from '../lib/format'
@@ -232,6 +233,7 @@ function barcode(value: string): string {
         <p>{{ shortDate(state.date) }} {{ mealNames[state.meal] }} · {{ phase.phase === 'open' ? `距截止 ${timeLeft(phase.minutes_left)}` : '已截止' }} · {{ state.institution.name }}</p>
       </div>
       <div class="workhead-actions">
+        <SupplyDesk :date="state.date"/>
         <div class="segmented">
           <button v-for="day in dateChoices" :key="day.value" :aria-pressed="state.date === day.value"
             :disabled="busy" @click="changeDate(day.value)">{{ day.label }}</button>

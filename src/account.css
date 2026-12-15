@@ -1,0 +1,142 @@
+.sign,.unified{min-height:100vh;background:#f5f9f6;color:#19382e;font-size:18px;letter-spacing:0}
+.daily.daybar{background:white;min-height:0}
+.daily.daybar .tools{flex-wrap:wrap}
+.daily.daybar .bound{gap:6px}
+.daily.daybar button,.daily.szMeals button{font:inherit;font-weight:600;cursor:pointer}
+.daily.szMeals button:disabled{cursor:default;opacity:.55}
+.daily.daybar .wordmark{font-size:1.45em;font-weight:800}
+.daily.daybar nav button{background:transparent}
+.daily.daybar nav button[aria-current=page]{background:#e5f3eb}
+.daily.daybar nav button:hover{background:#eef6f1}
+.daily.szMeals .szTray span{max-height:5em;overflow:auto;flex:1;min-width:110px}
+.context>a{display:flex;align-items:center;color:#146549;gap:5px}
+.unified .accountMain{width:min(1152px,92%)}
+.daily.szMeals{min-height:0;background:transparent}
+.daily.szMeals .greeting{margin:12px 0 22px}
+.daily.szMeals :is(h1,h2){margin:0;letter-spacing:0}
+.daily.szMeals .featureText h2{margin:8px 0 16px}
+.daily.szMeals .timeline{display:flex;gap:0;align-items:stretch}
+.daily.szMeals .overview{background:transparent;border:0;padding:0;align-items:stretch}
+.szMeals .szEmpty{display:flex;align-items:center;justify-content:center;gap:12px;color:#146549;background:#e3f1e9;height:170px;font-size:22px}
+@media(max-width:920px){.szMeals .szEmpty{height:76px;font-size:18px}}
+.szMeals .recipes article{display:flex;flex-direction:column;background:white;border:1px solid #dbe6df;border-radius:8px;overflow:hidden}
+.szMeals .recipes article button{width:100%;border:0;border-radius:0}
+.szMeals .recipes article button:first-child{align-content:start;flex:1}
+.szMeals .recipes article button:last-child:not(:first-child){display:flex;padding:8px;color:#146549;background:#f0f7f2}
+.szMeals .recipes article button[aria-pressed=true]:last-child{background:#146549;color:white}
+.szMeals .szCategory{display:flex;align-items:center;justify-content:center;gap:8px;aspect-ratio:1.65;background:#f4efe2;color:#865220}
+.szMeals .szTray{position:sticky;bottom:10px;background:white;border:1px solid #b7d0c0;padding:12px;border-radius:8px;z-index:4}
+.szMeals dialog{margin:auto;width:min(530px,94%);max-height:88dvh;overflow:auto;padding:22px;border:0;border-radius:8px;color:inherit;font:inherit}
+.szMeals dialog::backdrop{background:#12291f77}
+.szMeals dialog p{margin:12px 0}
+.szMeals dialog form{display:grid;gap:12px}
+.szMeals dialog :is(input,select){font:inherit;width:100%;display:block}
+.szMeals .szFood{display:grid;grid-template-columns:minmax(0,1fr) 92px 44px;gap:6px}
+.szMeals .find{margin-top:12px}
+.szMeals .find input{font:inherit}
+.szMeals summary{cursor:pointer;color:#146549}
+.szMeals .mealCopy{min-width:0}
+.szMeals .mealRow strong{flex:none}
+.szTotals{margin:22px auto;padding:16px 0;border-block:1px solid #dbe6df}
+.szTotals p{margin:10px 0}
+.szTotals b{color:#146549}
+.video-backdrop{--green:#146549;--green-deep:#124831;--muted:#415c50;--green-soft:#ebf5ee}
+.video-backdrop .icon-btn{border:0;min-width:42px;min-height:42px;background:transparent;cursor:pointer}
+#accountBody .supplier-header{display:flex;align-items:center;gap:14px;background:white;border-bottom:1px solid #dbe6df;padding:14px 4%}
+#accountBody .supplier-header::before{content:"膳知";display:flex;align-items:center;background:url('/art/mark.svg') no-repeat left center;background-size:42px;padding-left:50px;font-weight:800;font-size:26px;color:#146549;min-height:46px;flex:none}
+#accountBody .supplier-header>div:first-child{flex:1}
+#accountBody .supplier-header h1{font-size:20px;margin:0;letter-spacing:0}
+#accountBody .supplier-header small{display:none}
+#accountBody .supplier-header span{font-size:15px}
+#accountBody .supplier-shell{--brand:#146549}
+#accountBody .supplier-panel,#accountBody .supplier-nav button{border-radius:8px}
+@media(max-width:600px){
+  #accountBody .supplier-header{flex-wrap:wrap;gap:8px}
+  #accountBody .supplier-header>div:first-child{order:3;flex-basis:100%}
+  #accountBody .supplier-header .supplier-actions{margin:0 0 0 auto}
+}
+.daily.szMeals .quick{flex-wrap:wrap}
+.daily.szMeals .quick button{min-width:150px}
+.accountMain .daily .week{gap:0}
+.accountMain .daily .week button{min-width:0}
+.unified .daily.daybar nav{gap:4px}
+@media(max-width:1040px){
+  .daily.daybar nav{position:fixed;bottom:0;left:0;right:0;z-index:40;background:white;border-top:1px solid #dbe6df;padding:6px 2px calc(6px + env(safe-area-inset-bottom))}
+  .daily.daybar nav button{flex:1;flex-direction:column;gap:2px;font-size:16px;padding:4px 0}
+  .szMeals .szTray{bottom:84px}
+  .unified .accountMain{padding-bottom:128px}
+}
+@media(max-width:580px){
+  .daily.daybar .tools{gap:0}
+  .daily.daybar .wordmark{font-size:22px}
+  .daily.szMeals .quick button{min-width:0;font-size:16px}
+  .daily.szMeals .greeting .inline{font-size:15px;gap:3px}
+  .daily.szMeals .greeting button{padding:5px}
+  .daily.szMeals .datePick input{max-width:162px}
+  .daily.szMeals .week button{font-size:15px}
+  .daily.szMeals .mealRow strong{font-size:16px}
+  .unified.large-font .daybar .tools button{font-size:18px}
+  .daily.daybar .tools button:not(:last-child) svg{display:none}
+  .daily.szMeals .recipes b,.daily.szMeals .recipes small{padding:0 8px}
+}
+.sign{display:grid;place-items:center;padding:22px}
+.sign form{width:min(380px,100%);display:grid;gap:20px}
+.sign h1,.accountBar>a{display:flex;align-items:center;gap:10px;color:#146549;font-weight:800}
+.sign img,.accountBar img{width:44px;height:44px}
+.sign input,.consult textarea,.consult select,.consult input,.context select{min-height:48px;border:1px solid #acc8bb;border-radius:8px;padding:8px 12px;background:white;color:inherit}
+.sign input,.consult textarea{width:100%;display:block;margin-top:6px}
+.sign form>div{display:flex;justify-content:space-between}
+.sign a{text-align:center}
+.sign button,.accountBar button,.timeline button,.context button,.consult button{color:#146549;background:none;border:0;font-weight:600;min-height:46px}
+.sign .primary,.unified .primary{display:inline-flex;align-items:center;justify-content:center;background:#146549;color:white;border-radius:8px;padding:10px 20px;font-weight:600}
+.unified .primary:hover,.sign .primary:hover{background:#104b38}
+.accountBar,.accountBar nav,.accountBar div,.accountBar button,.accountBar a,.context,.timeline button,.accountLinks a,.shortcuts a,.consult button{display:flex;align-items:center;gap:8px}
+.accountBar{justify-content:space-between;padding:12px max(4%,calc((100% - 1100px)/2));background:white;border-bottom:1px solid #d9e5dc}
+.accountBar>a{font-size:26px}
+.accountBar nav a,.shortcuts a,.accountLinks a{font-weight:600;color:#275944;padding:12px;border-radius:8px}
+.accountBar nav a:hover,.accountBar a[aria-current],.accountLinks a:hover,.shortcuts a:hover,.timeline button:hover{background:#dff1e6}
+.accountBar div a{padding:10px;color:#146549}
+.accountBar b,[role=alert]{color:#ac3829}
+.accountMain{width:min(1100px,92%);margin:auto;padding:18px 0 80px;overflow-wrap:anywhere}
+.context{color:#49685a;min-height:46px;flex-wrap:wrap;gap:16px}
+.context button{margin-left:auto}
+.accountMain h1{font-size:30px;margin:12px 0 0}
+.dashboard>p{margin:2px 0 18px;color:#536d61}
+.recommend{background:#e1f0e7;display:flex;justify-content:space-between;align-items:center;padding:25px 32px;border-radius:8px;gap:12px}
+.recommend strong{color:#246247}
+.recommend h2{margin:6px 0 16px;font-size:26px}
+.recommend img{width:120px}
+.shortcuts,.accountLinks{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.accountLinks{grid-template-columns:repeat(2,1fr)}
+.accountLinks h1{grid-column:1/-1}
+.shortcuts a,.accountLinks a{border:1px solid #dbe6df;background:white;justify-content:center;min-height:62px}
+.shortcuts a:nth-child(even) svg{color:#b65c29}
+.accountLinks a{justify-content:space-between}
+.timeline{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:24px;padding:14px 0;border-top:1px solid #dbe6df}
+.timeline a{display:block;color:#146549}
+.consult{max-width:760px;margin:auto}
+.consult button{display:inline-flex;margin:8px 6px 8px 0}
+.consult textarea{min-height:110px}
+.consult p{white-space:pre-line}
+.unified.large-font,.unified.large-font :is(button,a,p,input,select,textarea,label,span){font-size:22px}
+.unified .panel,.unified .dining-card{border-radius:8px}
+.unified .eyebrow{display:none}
+#toast.show{display:block;position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:#173f32;color:white;padding:12px 20px;border-radius:8px;z-index:1000}
+#toast:not(.show){display:none}
+@media(max-width:960px){
+ .accountBar nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,1fr);background:white;border-top:1px solid #dbe6df;padding:6px 0 calc(6px + env(safe-area-inset-bottom));z-index:30}
+ .accountBar nav a{flex-direction:column;gap:2px;padding:6px 0}
+ .accountMain{padding-bottom:125px}
+ .accountBar div,.accountBar button,.accountBar a{gap:3px}
+ .accountBar img{width:32px}
+ .accountBar div button svg{display:none}
+ .shortcuts{grid-template-columns:repeat(2,1fr);gap:8px}
+ .shortcuts a{padding:8px 2px}
+ .accountLinks{grid-template-columns:1fr}
+ .recommend{padding:18px}
+ .recommend img{width:64px}
+ .recommend h2{font-size:22px}
+ .timeline{gap:10px}
+ .accountMain h1{font-size:26px}
+ .accountBar{flex-wrap:wrap}
+}

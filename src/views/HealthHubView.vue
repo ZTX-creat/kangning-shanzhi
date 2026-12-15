@@ -26,7 +26,6 @@ const emit = defineEmits<{ 'open-video': [id: string]; navigate: [page: Personal
 
 type Tab = 'knowledge' | 'recipes' | 'saved' | 'care'
 type SavedTab = 'favorites' | 'history' | 'assignments'
-const tab = ref<Tab>('knowledge')
 const savedTab = ref<SavedTab>('favorites')
 const category = ref('all')
 const recipeCategory = ref('all')
@@ -76,6 +75,8 @@ const tabs = [
   { id: 'care', label: '关怀留言', icon: HeartHandshake },
 ] as const
 
+const initialTab = new URLSearchParams(location.search).get('tab')
+const tab = ref<Tab>(tabs.find(item => item.id === initialTab)?.id ?? 'knowledge')
 const artIcons: Record<string, unknown> = {
   bowl: Soup, protein: Drumstick, calcium: Apple, sun: Sun, fiber: Wheat,
   greens: Leaf, spoon: Utensils, swallow: ShieldCheck, rice: Wheat, salt: FlaskConical,

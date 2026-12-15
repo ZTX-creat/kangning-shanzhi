@@ -3,12 +3,13 @@ from __future__ import annotations
 
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
 from backend.app import create_app
-from backend.domain import CATALOG
+from backend.domain import CATALOG, now
 
 ROOT = Path(__file__).resolve().parents[1]
 TMP = ROOT / ".tmp"
@@ -130,6 +131,7 @@ class CareApiTests(unittest.TestCase):
         self.post("order", date=self.day, meal="lunch", items=[], code=422)
 
     def test_cutoff_adjustment_and_special_double_label(self):
+        self.enterContext(patch("backend.domain.now", return_value=now().replace(hour=14, minute=0)))
         today_dinner = self.state("care", resident=2, date=self.today, meal="dinner")
         self.assertIn(today_dinner["phase"]["phase"], {"locked", "served"})
         order = today_dinner["order"]

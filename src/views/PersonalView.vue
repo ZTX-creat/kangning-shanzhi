@@ -10,6 +10,7 @@ import Sheet from '../components/Sheet.vue'
 import TrayPanel from '../components/TrayPanel.vue'
 import { capabilityNames, mealNames, nutrientNames, nutrition, requestStatusNames, residentSummary, shortDate, statusNames, timeLeft } from '../lib/format'
 import { voiceInput } from '../lib/speech'
+import { category } from '../lib/daily'
 import type {
   Context, Feedback, MenuDish, Order, PersonalPage, SearchMatch, SearchResult, State, WriteAction,
 } from '../types'
@@ -82,8 +83,11 @@ const dateChoices = computed(() => {
     return { value, label: offset === 0 ? '今天' : offset === 1 ? '明天' : '后天' }
   })
 })
+const group = ref('全部')
+const groups = computed(() => ['全部', ...new Set(menuDishes.value.map(category))])
+watch(groups, () => { if (!groups.value.includes(group.value)) group.value = '全部' })
 const orderedDishes = computed(() => {
-  let list = [...menuDishes.value]
+  let list = menuDishes.value.filter(d => group.value === '全部' || category(d) === group.value)
   if (filter.value === 'recommended') {
     list.sort((a, b) => {
       const ar = rankMap.value.get(a.id) ?? 999
@@ -437,10 +441,10 @@ function voiceSearch() {
     <section v-if="page === 'menu'" class="hero personal-hero">
       <div class="hero-copy">
         <div class="hero-eyebrow"><CalendarDays :size="15" />{{ dateLabel() }} · {{ mealNames[state.meal as keyof typeof mealNames] }} {{ mealTime() }}</div>
-        <h1>{{ isFamily ? `${resident.nickname}的家属，您好！` : `${resident.nickname}，您好！` }}</h1>
+        <h1>{{ resident.nickname }} · 院内选餐</h1>
         <p>{{ isProxy ? '护理已为您建立膳食档案。您可以告诉护理想吃什么，也可以看看明天的菜单。' :
           isFamily ? '这里是家属协同入口，可提交长者口味信息、查看餐单与护理回复。' :
-          '明天想吃什么？菜单里有适合您的，也有需要改良的。点菜、说话、搜索都可以。' }}</p>
+          '请选择本餐菜品，需要帮助时可联系护理人员。' }}</p>
         <div class="hero-meta">
           <span class="chip">{{ resident.room }}</span>
           <span class="chip">{{ capabilityNames[resident.capability] || resident.capability }}</span>
@@ -521,6 +525,9 @@ function voiceSearch() {
                 @click="filter = option.id">{{ option.label }}</button>
             </div>
           </div>
+          <div class="row" style="margin-bottom:14px;flex-wrap:wrap">
+            <button v-for="g in groups" :key="g" class="btn" :class="g===group?'primary':'soft'" @click="group=g">{{ g }}</button>
+          </div>
           <div v-if="!menuDishes.length" class="empty">
             <strong>这个餐次还没有发布菜单</strong>
             <span>请稍后再来，或让护理确认配餐安排。</span>
@@ -552,8 +559,8 @@ function voiceSearch() {
             <p v-else>本档案由护理代选。您可以查看菜单、点“想吃这个”表达意愿，护理会收到并帮您确认。</p>
             <button class="btn soft wide" @click="emit('navigate', 'profile')">{{ isFamily ? '去填写偏好' : '查看护理评估' }}</button>
           </div>
-          <div class="side-card panel">
-            <div class="panel-head"><div><span class="section-kicker">推荐依据</span><h3 class="panel-title">{{ state.model?.name }}</h3></div><Sparkles :size="18" /></div>
+          <details class="side-card panel" open>
+            <summary style="cursor:pointer;font-weight:600">推荐依据 · {{ state.model?.name }}</summary>
             <p class="small muted">{{ state.model?.scope }}</p>
             <div class="model-stats">
               <span><b>{{ state.model?.events ?? 0 }}</b> 次有效偏好</span>
@@ -561,7 +568,7 @@ function voiceSearch() {
               <span><b>{{ state.model?.safety_violations ?? 0 }}</b> 安全违规</span>
             </div>
             <p v-if="state.model?.cold" class="hint">新入住或偏好证据不足，先使用规则与院内人气；累计 5 次选餐/收藏后启用协同过滤。</p>
-          </div>
+          </details>
           <div v-if="existingOrder" class="side-card panel order-mini">
             <span class="section-kicker">本餐已有餐单</span>
             <b>{{ existingOrder.status_label }}</b>

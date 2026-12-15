@@ -209,7 +209,7 @@ async function saveAssessment(payload: Record<string, unknown>) {
   }
 }
 async function reviewFamily(id: number, status: 'accepted' | 'rejected') {
-  const result = await props.write(`/family-input/${id}/review`, { status }, status === 'accepted' ? '已并入偏好档案' : '已退回')
+  const result = await props.write(`/family-input/${id}/review`, { status }, status === 'accepted' ? '已并入档案' : '已退回')
   if (result) familyReviewItem.value = null
 }
 function toggleSpecialItem(id: number) {
@@ -475,7 +475,7 @@ function openFamilyReview(id: number) { familyReviewItem.value = id }
                   <div class="row">
                     <span class="tiny-text">{{ item.tags.join('、') }}</span>
                     <template v-if="item.status === 'pending'">
-                      <button class="btn tiny soft" :disabled="busy" @click="reviewFamily(item.id, 'accepted')">接受并并入偏好</button>
+                      <button class="btn tiny soft" :disabled="busy" @click="reviewFamily(item.id, 'accepted')">{{item.restriction?'核实并加入饮食限制':'接受并并入偏好'}}</button>
                       <button class="btn tiny ghost" :disabled="busy" @click="reviewFamily(item.id, 'rejected')">退回</button>
                     </template>
                   </div>

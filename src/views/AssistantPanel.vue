@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   Bot, ChevronRight, CircleAlert, LoaderCircle, Mic, MicOff, Send, Sparkles,
   Trash2, Volume2, X,
@@ -13,12 +13,14 @@ import type {
 } from '../types'
 
 const props = defineProps<{
-  state: State
+  state?: State
+  account?: {history:typeof getAssistantHistory; send:typeof sendAssistant; clear:typeof clearAssistant}
+  inlineOnly?: boolean
   ctx: Context
   notify: (text: string) => void
   speak: (text: string) => void
 }>()
-const emit = defineEmits<{ navigate: [page: PersonalPage]; 'open-video': [id: string] }>()
+const emit = defineEmits<{ navigate: [page: PersonalPage]; 'open-video': [id: string]; reference:[item:AssistantCitation] }>()
 
 const open = ref(false)
 const messages = ref<AssistantMessage[]>([])
@@ -27,7 +29,7 @@ const loading = ref(false)
 const historyLoading = ref(false)
 const loaded = ref(false)
 const listening = ref(false)
-const configured = ref(props.state.assistant?.configured ?? false)
+const configured = ref(props.state?.assistant?.configured ?? false)
 const mode = ref('')
 const scroller = ref<HTMLElement | null>(null)
 let stopVoice: (() => void) | undefined
@@ -49,7 +51,7 @@ async function loadHistory() {
   if (loaded.value) return
   historyLoading.value = true
   try {
-    const result = await getAssistantHistory(props.ctx)
+    const result = await (props.account?.history ?? getAssistantHistory)(props.ctx)
     messages.value = result.messages || []
     configured.value = result.configured
     loaded.value = true
@@ -61,25 +63,38 @@ async function loadHistory() {
   }
 }
 
+onMounted(() => {
+  if (props.inlineOnly) return
+  const url = new URL(location.href)
+  if (url.searchParams.get('assistant') !== '1') return
+  url.searchParams.delete('assistant')
+  history.replaceState(history.state, '', url)
+  void openPanel()
+})
+
 async function openPanel() {
   open.value = true
   await loadHistory()
 }
+defineExpose({openPanel})
+onUnmounted(()=>stopVoice?.())
 
 async function send(text = input.value) {
   const content = text.trim()
-  if (!content || loading.value) return
+  if (!content || loading.value || historyLoading.value) return
   input.value = ''
   messages.value.push({ sender: 'user', content, created_at: new Date().toISOString() })
   loading.value = true
   await scrollBottom()
   try {
-    const result = await sendAssistant(props.ctx, content)
+    const result = await (props.account?.send ?? sendAssistant)(props.ctx, content)
     messages.value = result.history || messages.value
     configured.value = result.configured
     mode.value = result.mode
     await scrollBottom()
   } catch (error) {
+    messages.value.pop()
+    if (!input.value) input.value = content
     props.notify(errorMessage(error))
   } finally {
     loading.value = false
@@ -87,14 +102,17 @@ async function send(text = input.value) {
 }
 
 async function clearChat() {
-  if (!messages.value.length) return
+  if (!messages.value.length || loading.value) return
+  loading.value = true
   try {
-    await clearAssistant(props.ctx)
+    await (props.account?.clear ?? clearAssistant)(props.ctx)
     messages.value = []
     mode.value = ''
     props.notify('对话已清空')
   } catch (error) {
     props.notify(errorMessage(error))
+  } finally {
+    loading.value = false
   }
 }
 
@@ -118,6 +136,11 @@ function toggleMic() {
 }
 
 function citationAction(item: AssistantCitation) {
+  if (props.inlineOnly || props.account) {
+    open.value = false
+    emit('reference',item)
+    return
+  }
   if (item.kind === 'video') {
     open.value = false
     emit('open-video', String(item.id))
@@ -164,16 +187,16 @@ watch(() => [props.ctx.resident, props.ctx.role], () => {
 
 <template>
   <div v-if="canUse" class="assistant-root">
-    <button v-if="!open" class="assistant-fab" aria-label="打开问膳知 AI 助手" @click="openPanel">
+    <button v-if="!open && !inlineOnly" class="assistant-fab" aria-label="打开问膳知 AI 助手" @click="openPanel">
       <Bot :size="22" />
       <span>问膳知</span>
     </button>
 
-    <section v-else class="assistant-panel" role="dialog" aria-modal="true" aria-label="问膳知 AI 助手">
+    <section v-else-if="open" class="assistant-panel" role="dialog" aria-modal="true" aria-label="问膳知 AI 助手">
       <header class="assistant-head">
         <div class="assistant-title">
           <span class="assistant-avatar"><Bot :size="21" /></span>
-          <div><b>问膳知</b><small>{{ configured ? 'DeepSeek · 菜单/安全/知识查询' : '演示模式 · 尚未配置 DeepSeek Key' }}</small></div>
+          <div><b>问膳知{{inlineOnly?' · 居家':''}}</b><small>{{ configured ? 'DeepSeek · 饮食与健康知识' : '演示模式 · 本地检索' }}</small></div>
         </div>
         <div class="assistant-head-actions">
           <button class="icon-btn" aria-label="清空对话" title="清空对话" @click="clearChat"><Trash2 :size="16" /></button>
@@ -181,7 +204,7 @@ watch(() => [props.ctx.resident, props.ctx.role], () => {
         </div>
       </header>
 
-      <div ref="scroller" class="assistant-messages">
+      <div ref="scroller" class="assistant-messages" aria-live="polite">
         <div v-if="historyLoading" class="assistant-loading"><LoaderCircle class="spin" :size="18" />正在读取对话…</div>
         <div v-else-if="!messages.length" class="assistant-welcome">
           <Sparkles :size="24" />
@@ -214,7 +237,7 @@ watch(() => [props.ctx.resident, props.ctx.role], () => {
       </div>
 
       <div class="assistant-quick">
-        <button v-for="prompt in quickPrompts" :key="prompt" :disabled="loading" @click="useQuick(prompt)">{{ prompt }}</button>
+        <button v-for="prompt in quickPrompts" :key="prompt" :disabled="loading || historyLoading" @click="useQuick(prompt)">{{ prompt }}</button>
       </div>
 
       <div class="assistant-compose">
@@ -224,7 +247,7 @@ watch(() => [props.ctx.resident, props.ctx.role], () => {
         </button>
         <textarea v-model="input" rows="1" maxlength="600" placeholder="问：明天有什么适合我的菜？"
           aria-label="输入问题" @keydown.enter.exact.prevent="send()" />
-        <button class="assistant-send" :disabled="loading || !input.trim()" aria-label="发送问题" @click="send()">
+        <button class="assistant-send" :disabled="loading || historyLoading || !input.trim()" aria-label="发送问题" @click="send()">
           <LoaderCircle v-if="loading" class="spin" :size="17" /><Send v-else :size="17" />
         </button>
       </div>
@@ -234,6 +257,22 @@ watch(() => [props.ctx.resident, props.ctx.role], () => {
 </template>
 
 <style scoped>
+.unified .assistant-root {
+  --ink:#202b24; --ink-soft:#39493f; --muted:#6b7770; --surface:#fffdf8; --surface-2:#faf7f0;
+  --line:#e1dacb; --line-strong:#cfc5b2; --green:#2f6b4f; --green-deep:#1f4c37;
+  --green-soft:#e7f0e8; --amber-soft:#fbf0d8; --coral-soft:#f8e5e1;
+  font-size:14px;
+}
+.unified .assistant-root p {margin:0}
+.unified .assistant-root button {cursor:pointer}
+.unified .assistant-root .icon-btn {border:0;background:transparent;display:grid;place-items:center;color:var(--muted);border-radius:50%}
+.assistant-head-actions .icon-btn {width:36px;height:36px}
+.unified .tiny-text {font-size:11.5px;color:var(--muted)}
+.unified .chip.amber {background:var(--amber-soft);color:#7b4e0d;font-size:12px;padding:3px 6px;border-radius:10px}
+.unified .assistant-compose textarea {min-width:0}
+.unified .assistant-panel {max-height:calc(100dvh - 36px)}
+.unified .spin {animation:rotate 1s linear infinite}
+@keyframes rotate {to {transform:rotate(360deg)}}
 .assistant-root { position: fixed; right: 22px; bottom: 22px; z-index: 80; }
 .assistant-fab { display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 999px; padding: 13px 17px; background: var(--green-deep); color: #fff; box-shadow: 0 10px 28px rgba(32,72,51,.28); font-weight: 750; font-size: 13px; }
 .assistant-fab:hover { background: var(--green); transform: translateY(-1px); }

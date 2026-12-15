@@ -5,11 +5,20 @@
 [![Vue 3](https://img.shields.io/badge/vue-3.5-42b883)](https://vuejs.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f6b4f)](LICENSE)
 
-面向养老机构膳食服务的本地演示系统：以**临床安全为底线、老人自主意愿为优先、照护协同为支撑**，把“推荐什么菜”推进到“老人能不能安全吃到、吃对”。
+面向养老机构与家庭日常膳食服务的本地演示系统：以**临床安全为底线、老人自主意愿为优先、照护协同为支撑**，把“推荐什么菜”推进到“老人能不能安全吃到、吃对”。
 
-v1.3.0 新增官方健康内容受控导入：只允许官方域名、只存摘要/摘录和原文链接、导入后必须先审核；AI 仍只做菜单/安全/知识查询与解释。
+v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际饮食、按项授权家人协助，并按需选择送餐到家或社区就餐；供餐机构、营养师、管理员使用各自工作台。原六角色演示外壳仍然保留，用 `SHANZHI_ACCOUNT_PORTAL=0` 启动。产品设计见 [docs/user-v2.0-plan.md](docs/user-v2.0-plan.md)，变更与验证记录见 [docs/audit.md](docs/audit.md)。
 
-系统不是单一选餐页，而是六个角色工作台：
+默认账号入口：
+
+| 入口 | 核心能力 |
+| --- | --- |
+| 个人端（长者 / 家属） | 首页、三餐计划与实际饮食记录；菜谱、健康知识、小课堂；家人协助与按项授权；送餐 / 社区助餐与取餐码；关怀留言与心愿；问膳知 AI |
+| 供餐机构端 | 机构入驻申请；菜品与每日菜单；订单履约；供餐统计 |
+| 营养师端 | 营养师注册；服务用户授权；健康补充审核；菜品信息核对与菜单适配评估；知识与小课堂 |
+| 管理端 | 平台概览；账号与角色；营养师资质与机构入驻审核；机构管理与绑定申请；分类、内容治理与操作日志 |
+
+演示角色切换入口（`SHANZHI_ACCOUNT_PORTAL=0`）保留六个角色工作台：
 
 | 角色 | 核心能力 |
 | --- | --- |
@@ -21,6 +30,14 @@ v1.3.0 新增官方健康内容受控导入：只允许官方域名、只存摘�
 | 管理端 | 安全/业务 KPI；推荐治理与模型切换；ALS/BPR/NCF 离线实验；配额与菜单参数；官方内容导入、来源/审核/过期治理；审核日志 |
 
 ## 界面
+
+| 账号端 · 居家首页 | 账号端 · 家庭协助 |
+| --- | --- |
+| ![账号端居家首页](docs/screenshots/account-home-desktop.png) | ![账号端家庭协助](docs/screenshots/account-assist-mobile.png) |
+
+| 居家膳食首页 · 手机（演示角色切换模式） | 居家膳食首页 · 桌面（演示角色切换模式） |
+| --- | --- |
+| ![居家膳食首页手机](docs/screenshots/daily-home-mobile.png) | ![居家膳食首页桌面](docs/screenshots/daily-home-desktop.png) |
 
 | 长者端 · 能力分层与完整菜单 | 护理端 · 未选餐与协同看板 |
 | --- | --- |
@@ -57,6 +74,16 @@ npm run build
 
 访问 <http://127.0.0.1:8060>（如果 8060 已被旧进程占用，启动器会自动选择 8061、8062… 并在终端打印实际地址）。SQLite 默认写入 `data/kangning.sqlite3`；可用环境变量 `KANGNING_DB` 指向隔离数据库。
 
+首次启动默认进入账号登录页，可使用以下演示账号：
+
+| 账号 | 密码 | 身份 |
+| --- | --- | --- |
+| zhang | 123456 | 长者（张阿姨） |
+| wang | 123456 | 长者（王伯伯） |
+| admin | admin123 | 系统管理员 |
+
+供餐机构在登录页点「机构入驻」、营养师点「营养师注册」提交申请，由管理员在管理端审核。`data/`、`dist/`、`.tmp/`、`.env`、旧原型 `yishan/` 与设计工作目录 `codex006/` 均不入库；账号、密码与默认 JWT 密钥仅用于本地演示。
+
 ### DeepSeek AI 配置
 
 ```powershell
@@ -66,6 +93,17 @@ notepad .env
 ```
 
 或 `setx DEEPSEEK_API_KEY "sk-..."` 后重启。没有 Key 时自动进入确定性演示模式，菜单/安全/知识查询仍可使用；Key 只放服务端 `.env`/环境变量，不写入仓库或前端。详见 [docs/assistant.md](docs/assistant.md)。
+
+### 运行参数
+
+| 环境变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `KANGNING_DB` | `data/kangning.sqlite3` | 主 SQLite 数据库；账号与旧数据同库 |
+| `SHANZHI_ACCOUNT_PORTAL` | `1` | `1` 为账号登录入口；`0` 为六角色演示外壳（旧版 `/api/state`、`/api/daily` 等接口只在 `0` 下开放） |
+| `YISHAN_JWT_SECRET` | 本地演示默认值 | JWT 签名密钥；非本地演示必须替换，默认值见 `backend/accounts/config.py` |
+| `DEEPSEEK_API_KEY` / `DEEPSEEK_BASE_URL` / `DEEPSEEK_MODEL` | 空 / `https://api.deepseek.com` / `deepseek-chat` | AI 助手，详见 [docs/assistant.md](docs/assistant.md) |
+
+`DEEPSEEK_*` 可由 `.env` 读取；`KANGNING_DB`、`SHANZHI_ACCOUNT_PORTAL`、`YISHAN_JWT_SECRET` 从进程环境变量读取（`start.ps1` 会设置 `KANGNING_DB`）。如果本机存在旧原型数据库 `yishan/var/yishan.db`，账号模式首次启动会先备份到 `data/backups/` 再合并旧库；旧原型目录不入库。
 
 > Windows 提示“在此系统上禁止运行脚本”时，这是 PowerShell 执行策略限制，不是项目错误。请使用 `start.cmd`（推荐，双击或 `cmd /c start.cmd`），或执行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1`。`npm.ps1` 同样受该策略影响，构建时请使用 `npm.cmd run build`。
 >
@@ -98,13 +136,28 @@ npm run dev
 
 ## 演示路径
 
+### 账号入口（默认）
+
+1. 用 `zhang / 123456` 登录：在「首页」查看今日三餐与下一步，安排膳食计划、记录实际饮食；在「菜谱 / 健康」查看菜谱与已审核知识；在「家人」邀请家人并按项授权（代订餐、代记饮食等）；在机构助餐中选择送餐到家或社区就餐并查看订单进度。
+2. 用 `admin / admin123` 登录：审核机构入驻与营养师注册申请，查看机构、绑定申请、内容治理与操作日志。
+3. 登录页可自助注册供餐机构 / 营养师账号；演示数据与角色权限均为虚构示例和本地演示实现。
+
+### 演示角色切换模式（`SHANZHI_ACCOUNT_PORTAL=0`）
+
+首页即居家膳食首页：
+
+- 点「切换演示身份」选择居家 / 院内身份；在「今日三餐」安排计划、记录实际饮食；在「全部功能」打开健康知识、养生菜谱、小课堂、关怀留言、心愿等；在「家人」页添加家人、处理协助申请并按项授权；「机构助餐」可模拟社区就餐 / 送餐到家并生成取餐码，再由配餐端推进进度与核验取餐。
+- 点「明日院内选餐」进入院内服务后可切换护理、配餐、营养师、管理端角色，继续以下院内演示路径。
+
+以下为院内六角色工作台演示路径：
+
 1. **长者端**默认王秀兰（完全自主、低盐）。查看明日午餐 15 道菜，每道标注“适合您 / 需调整口味或份量 / 需护理确认配额 / 不适合”；点“搜索菜品或营养需求”，输入“想补维生素”体验四步营养翻译；输入“想吃饺子”体验第三档加菜请求；输入“想吃红烧肉”体验质地/口味调整。打开「健康」查看已审核知识、按分类筛选、收藏文章；在「养生菜谱」点“我能吃吗”查看安全校验，或提交加菜请求。点右下角「问膳知」问“明天有什么适合我的菜”“我对鱼过敏能吃清蒸鱼吗”；在「关怀留言」给护理留一句私密关心。
 2. **护理端**切换李建国（半自主）或赵淑芬（代选）；查看八维档案、逐道排除原因、未选餐看板、待确认陪同选餐；对今天晚餐（已截止）发起配餐调整；在「健康教育」把已审核文章推给当前长者并查看已读状态；在「关怀留言」回复家属。
 3. **配餐端**体验菜单发布预览（高风险警告与放行理由）、加菜请求回复、特殊餐双标签扫码（先输错再输对）、份数/库存汇总。
 4. **营养师端**查看菜单营养来源、创建营养缺口备注、审核替代规则；在「内容库」审核/下线健康知识，或导入官方链接生成待审核草稿。
 5. **管理端**查看安全指标（硬约束违反=0）、推荐治理、ALS/BPR/NCF 实验、内容来源/官方导入与审核、全量审计日志。
 
-演示角色切换不是身份认证；所有姓名、菜谱、营养值、过敏原、订单和视频分镜均为示例或估算。
+账号登录与角色切换均不是生产身份认证；所有姓名、菜谱、营养值、过敏原、订单和视频分镜均为示例或估算。
 
 ## 安全架构
 
@@ -132,7 +185,7 @@ npm run dev
 
 ```
 backend/
-  app.py           FastAPI 路由与请求模型
+  app.py           FastAPI 路由与请求模型（账号/演示入口切换）
   service.py       角色化状态、下单/代选/协同/特殊餐/KPI 业务
   safety.py        八维硬约束、菜单审计、搜索三档、营养翻译
   recommender.py   合规候选集内的 ItemCF/UserCF/混合排序
@@ -147,13 +200,21 @@ backend/
   care_messages.py  私密关怀留言与未读状态
   audit.py         院区安全候选集审计（写入实验报告）
   experiment.py    Food.com ALS/BPR/NCF/ItemCF/UserCF/Popular 评测
+  daily.py         居家三餐计划/实际记录/家人授权/助餐进度
+  unified.py       账号模式与 AI/私密留言/护理看板/旧库迁移的整合路由
+  accounts/        账号、JWT、机构、供餐、营养师、家属与管理端（SQLAlchemy）
 src/
-  App.vue          双外壳：长者/家属 + 员工工作台
-  views/           Personal / HealthHub / Assistant / Care / CareEducation / CareCircle /
-                   Kitchen / Governance / ContentStudio
-  components/      DishCard、TrayPanel、Sheet、VideoPlayer、TrendChart
-  lib/             API、格式化、语音
+  main.ts          按 /api/health 选择账号入口或演示入口
+  Account.vue      默认账号入口：登录/注册与个人端
+  accountForms.js  个人端页面（三餐、菜谱、家人、健康、机构等）
+  management.js / nutrition.js / supplier.js  管理端 / 营养师端 / 机构端
+  App.vue          六角色演示外壳（`SHANZHI_ACCOUNT_PORTAL=0`）
+  views/           Personal / Daily / Meals / Letters / HealthHub / Assistant / Care /
+                   Kitchen / Governance / ContentStudio 等
+  components/      DailyNav、DishCard、TrayPanel、SupplyDesk、Sheet、VideoPlayer、TrendChart
+  lib/             API、格式化、语音、daily 数据类型
 docs/
+  user-v2.0-plan.md  用户端 v2.0 改版方案
   experiment.md    模型协议、指标、公平性与局限
   photos.md        菜品图片来源与新增菜品图片复用说明
   contract.md      API/状态契约
@@ -163,6 +224,7 @@ docs/
   references.md    参考的高星开源项目与采用边界
 tests/
   test_api.py      角色权限、下单/代选/调整/特殊餐/搜索/配额/发布
+  test_daily.py    居家计划/订单/记录、供货、授权与复核、居家 AI 历史
   test_content.py  知识可见性、菜谱安全、收藏/历史/推送、审核权限
   test_assistant.py AI 降级/安全拦截/DeepSeek mock、私密留言权限
   test_web_import.py 官方域名/SSRF、导入草稿、重复链接、发布权限
@@ -170,6 +232,8 @@ tests/
   test_recommender.py  安全候选内排序、冷启动/代选/停用/规则
   test_audit.py    院区安全审计与报告一致性
   test_experiment.py   BPR/NCF/ALS 可复现性与报告核对
+  browser.mjs      演示外壳的 Playwright 验收
+  account.mjs / care.mjs / shanzhi.mjs  账号端人工验收脚本（需本地账号清单）
 ```
 
 ## 检查
@@ -183,6 +247,8 @@ node tests/browser.mjs
 ```
 
 浏览器测试使用本机 Chrome/Edge、Playwright 和独立临时数据库；需要可写临时目录。若在受限沙箱中运行，需允许 Playwright 启动浏览器子进程。
+
+对应的 npm 脚本为 `npm run test:api` 与 `npm run test:ui`。账号端的 `tests/account.mjs`、`tests/care.mjs`、`tests/shanzhi.mjs` 是针对独立测试库（默认 `http://127.0.0.1:8197`）的人工脚本，需要传入本地账号清单文件（不入库）并自行启动服务；`node tests/browser.mjs` 会自动使用隔离数据库并覆盖演示入口流程。
 
 离线实验（需要自行准备 Food.com CSV；运行 Web 服务不需要）：
 
@@ -198,7 +264,8 @@ Food.com 数据不随仓库分发；只需准备 `RAW_interactions.csv`、`RAW_r
 
 - 菜品照片来自 Wikimedia Commons / HowToCook 等开放素材；新增菜品使用同类照片的派生裁切图，详见 `docs/photos.md`。
 - 营养值、质地等级、疾病饮食分类、过敏原、清真/素食约束均为演示估算；**不能作为临床处方**。
-- 系统没有真实账号、机构授权、消息推送、医疗设备或生产级审计；角色切换仅用于演示。
+- 账号、JWT、机构/家属授权、订单与审核是本地演示实现，默认 JWT 密钥与演示密码必须替换；没有真实消息推送、医疗设备或生产级审计；演示角色切换仅用于演示。
+- 仓库不包含 `data/`、`.env`、`dist/`、`.tmp/`、`yishan/`、`codex006/` 等本地数据与工作产物；克隆后由种子数据初始化。
 - 小课堂为本地分镜演示，默认不依赖外网视频；生产可替换为权威存量视频或院内实拍，并沿用同一触发元数据。
 - 健康知识与菜谱为演示科普/做法示意；只展示已审核且未过期内容，来源、审核人和有效期可在管理端查看。**不提供药品速查、条码扫描或用药建议。**
 - AI 只根据服务端给定的档案/菜单/安全/已审核内容回答，不自由联网、不自由调用工具、不替用户下单或改医嘱；模型输出会经过过敏原/排除菜品/用药/空回答后置检查。
@@ -219,13 +286,16 @@ Food.com 数据不随仓库分发；只需准备 `RAW_interactions.csv`、`RAW_r
 - [elderdiet-app](https://github.com/dreamingwill/elderdiet-app)：AI 对话、档案上下文、私密家庭关怀的产品思路参考；该仓库未声明许可证，本项目未复制其 Java/Expo 代码，且不采用其公开分享墙、用药或 LLM 直接生成整份膳食计划的做法；
 - [FastAPI](https://github.com/fastapi/fastapi)、[Vue](https://github.com/vuejs/core)、[lucide](https://github.com/lucide-icons/lucide)：运行时与界面基础。
 
-## 已知缺陷与修复记录
+## 版本记录与已知边界
 
-基线版本存在实验模型覆盖不足、测试临时目录权限失败、长者端缺少搜索三档/视频/配额、护理与配餐协同流程缺失等问题。本版本已补齐上述能力；详细变更和验证结果见 `docs/audit.md`。
+- **v2.0.0**：默认账号入口与居家/院内膳食协同；家人协助与按项授权、送餐/社区助餐与取餐码、机构与营养师注册审核、管理端。设计与验证见 [docs/user-v2.0-plan.md](docs/user-v2.0-plan.md) 与 [docs/audit.md](docs/audit.md)。
+- **v1.3.0 / v1.2.0 / v1.1.0**：官方健康内容受控导入、DeepSeek AI 助手与私密关怀留言、健康知识/菜谱库/内容治理。
+- 基线版本存在实验模型覆盖不足、测试临时目录权限失败、长者端缺少搜索三档/视频/配额、护理与配餐协同流程缺失等问题。本版本已补齐上述能力；详细变更和验证结果见 `docs/audit.md`。
 
 ## 许可证与致谢
 
 - 代码采用 [MIT License](LICENSE)。
+- `backend/accounts/` 与部分前端工作台脚本移植自本地的“颐膳 YiShan”原型（MIT），版权与许可全文见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 - 菜品照片、参考标准和其他第三方素材不适用 MIT：来源、署名、许可与新增菜品派生关系见 [docs/photos.md](docs/photos.md) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 - 业务模型与算法参考了 Mealie、Tandoor Recipes、Grocy、HowToCook、implicit、Microsoft Recommenders、IDDSI 等开源项目/标准，采用边界见 [docs/references.md](docs/references.md)。
 - 安全报告方式见 [SECURITY.md](SECURITY.md)，贡献指南见 [CONTRIBUTING.md](CONTRIBUTING.md)。

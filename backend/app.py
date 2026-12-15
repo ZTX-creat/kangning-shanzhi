@@ -12,7 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
-from . import assistant, care_messages, content_service, service, storage, web_import
+from . import assistant, care_messages, content_service, daily, service, storage, web_import
 from .domain import CATALOG, MEALS, now, today
 
 DIR = Path(__file__).resolve().parent
@@ -277,20 +277,65 @@ class WebImportBody(Action):
 
 def create_app(database: str | Path | None = None) -> FastAPI:
     path = database or os.getenv("KANGNING_DB") or os.getenv("SHANZHI_DB") or DEFAULT_DB
+    platform = None
+    if database is None and os.getenv("SHANZHI_ACCOUNT_PORTAL","1") == "1":
+        os.environ.setdefault("SHANZHI_DATABASE_URL", "sqlite:///" + Path(path).resolve().as_posix())
+        from .accounts import main as platform
+        from . import unified
 
     @asynccontextmanager
     async def lifespan(_):
         storage.initialize(path)
+        if platform:
+            if platform.engine.url.database == Path(path).resolve().as_posix():
+                unified.import_accounts(path, DIR.parent / "yishan" / "var" / "yishan.db")
+            platform.initialize()
         yield
 
     api = FastAPI(title="康宁膳知 · 智慧康养膳食与照护协同", lifespan=lifespan)
+    if platform:
+        from fastapi.responses import RedirectResponse
+        unified.library.additional_articles = lambda: unified.care_articles(path)
+        @api.get("/dishes/{photo_id:int}.webp", include_in_schema=False)
+        def catalog_image(photo_id: int):
+            service.require(photo_id in CATALOG, "图片不存在", 404)
+            return FileResponse(DIST / "dishes" / f"{photo_id}.webp")
+
+        platform.register(api)
+        api.include_router(unified.router)
+
+        @api.get("/app/{legacy:path}")
+        def old_bookmark(legacy: str):
+            return RedirectResponse("/")
 
     @contextmanager
-    def action(body: Action, *roles: str):
+    def action(body: Action, *roles: str, allow_home=False):
         service.require(body.role in roles, "当前角色无权执行此操作", 403)
         with storage.session(path, write=True) as db:
-            resident = service.resident_or_404(db, body.resident)
+            resident = consultation_profile(db, body.role, body.resident) if allow_home else service.resident_or_404(db, body.resident)
             yield db, resident
+
+    def consultation_profile(db, role, person):
+        if person in daily.HOME:
+            service.require(role == "elder", "请使用本人身份", 403)
+            return daily.profile(db, person) | {"nickname": daily.HOME[person], "home": True}
+        return service.resident_or_404(db, person)
+
+    @api.get("/api/daily/knowledge")
+    def home_knowledge(person:int=-1):
+        with storage.session(path) as db:
+            service.require(person in daily.HOME,"请选择居家身份",404)
+            marks = {(r["kind"],r["content_id"]) for r in storage.get_content_favorites(db,person)}
+            return [dict(a,liked=("like",str(a["id"])) in marks,favorite=("article",str(a["id"])) in marks)
+                    for a in content_service._article_summaries(db, "elder")]
+
+    @api.post("/api/daily/article/{article_id}")
+    def mark_article(article_id:int, person:int, kind:Literal["like","article"], active:bool):
+        with storage.session(path,write=True) as db:
+            consultation_profile(db,"elder",person)
+            service.require(content_service._article_visible(db,article_id,"elder"),"文章已下架",404)
+            storage.toggle_content_favorite(db,person,kind,str(article_id),active)
+        return {"ok":True}
 
     @api.exception_handler(RequestValidationError)
     async def invalid_request(_, error):
@@ -299,8 +344,31 @@ def create_app(database: str | Path | None = None) -> FastAPI:
 
     @api.get("/api/health")
     def health():
-        return {"ok": True, "app": "康宁膳知", "version": "1.3.0", "now": now().isoformat(),
-                "today": today().isoformat(), "catalog": len(CATALOG)}
+        return {"ok": True, "app": "康宁膳知", "version": "2.0.0", "now": now().isoformat(),
+                "today": today().isoformat(), "catalog": len(CATALOG), "accounts": bool(platform)}
+
+    @api.get("/api/daily")
+    def daily_view(actor: int, person: int):
+        with storage.session(path) as db:
+            return daily.dashboard(db, actor, person)
+
+    @api.post("/api/daily")
+    def daily_change(body: daily.Change):
+        with storage.session(path, write=True) as db:
+            daily.change(db, body)
+        return {"ok": True}
+
+    @api.get("/api/daily/supply")
+    def supply(day: Date, provider: str, role: Role):
+        service.require(role == "kitchen", "仅配餐端可处理", 403)
+        with storage.session(path) as db:
+            return daily.supply(db, day, provider)
+
+    @api.post("/api/daily/supply")
+    def progress(body: daily.Progress):
+        with storage.session(path, write=True) as db:
+            daily.progress(db, body)
+        return {"ok": True}
 
     @api.get("/api/state")
     def state(resident: int = 1, date: Date | None = None, meal: Meal = "lunch",
@@ -532,9 +600,11 @@ def create_app(database: str | Path | None = None) -> FastAPI:
     @api.get("/api/content/article/{article_id}")
     def content_article(article_id: int, role: Role = "elder", resident: int = 1):
         with storage.session(path) as db:
-            service.resident_or_404(db, resident)
+            consultation_profile(db, role, resident)
             try:
-                return content_service.article_detail(db, article_id, role, resident)
+                result = content_service.article_detail(db, article_id, role, resident)
+                result["liked"] = storage.is_content_favorite(db,resident,"like",str(article_id))
+                return result
             except ValueError as error:
                 raise HTTPException(status_code=404, detail=str(error)) from error
 
@@ -620,7 +690,7 @@ def create_app(database: str | Path | None = None) -> FastAPI:
 
     @api.post("/api/assistant/chat")
     def assistant_chat(body: AssistantChat):
-        with action(body, "elder", "family", "care", "dietitian", "admin") as (db, resident):
+        with action(body, "elder", "family", "care", "dietitian", "admin", allow_home=True) as (db, resident):
             day = body.date or today() + timedelta(days=1)
             try:
                 return assistant.chat(
@@ -632,7 +702,7 @@ def create_app(database: str | Path | None = None) -> FastAPI:
     @api.get("/api/assistant/history")
     def assistant_history(role: Role = "elder", resident: int = 1):
         with storage.session(path) as db:
-            service.resident_or_404(db, resident)
+            consultation_profile(db, role, resident)
             service.require(role != "kitchen", "配餐端不能使用 AI 膳食助手", 403)
             try:
                 return assistant.history(db, role=role, resident_id=resident)
@@ -641,7 +711,7 @@ def create_app(database: str | Path | None = None) -> FastAPI:
 
     @api.post("/api/assistant/clear")
     def assistant_clear(body: Action):
-        with action(body, "elder", "family", "care", "dietitian", "admin") as (db, resident):
+        with action(body, "elder", "family", "care", "dietitian", "admin", allow_home=True) as (db, resident):
             try:
                 return assistant.clear_history(db, role=body.role, resident_id=resident["id"])
             except ValueError as error:
@@ -690,6 +760,18 @@ def create_app(database: str | Path | None = None) -> FastAPI:
             changes = body.model_dump(exclude_none=True, exclude={"role", "resident"})
             return service.update_settings(db, role=body.role,
                                            actor_resident=resident["id"], changes=changes)
+
+    if platform:
+        # The original offline fixtures accept simulated actors. Keep them out of account mode.
+        def keep_route(route):
+            path = getattr(route, "path", None)
+            if path is None:
+                # Newer FastAPI wraps routers included via include_router in objects without .path.
+                # In account mode those wrappers only contain account routes, so keep them.
+                return True
+            return not path.startswith("/api/") or path == "/api/health" or path.startswith("/api/account/")
+
+        api.router.routes[:] = [route for route in api.router.routes if keep_route(route)]
 
     @api.get("/{path:path}")
     def frontend(path: str):

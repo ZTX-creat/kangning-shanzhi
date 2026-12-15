@@ -19,3 +19,10 @@ desktop.ini
 *.zip
 coverage.xml
 htmlcov/
+
+# Local-only legacy prototype (its code was merged into backend/accounts and src)
+yishan/
+# Local design/material workspace (plan and previews copied into docs/)
+codex006/
+# Screenshots written by manual UI scripts at the repository root
+/*.png

@@ -342,6 +342,7 @@ export interface AdjustmentData {
 }
 
 export interface FamilyInput {
+  restriction?: string
   id: number
   resident: number
   name: string
