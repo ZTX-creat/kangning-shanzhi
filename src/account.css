@@ -57,6 +57,9 @@
 }
 .daily.szMeals .quick{flex-wrap:wrap}
 .daily.szMeals .quick button{min-width:150px}
+.daily.szMeals .szPicks{background:#e5f3eb;padding:10px 16px;border-radius:8px;color:#124831;flex-wrap:wrap}
+.daily.szMeals .szPicks button,.daily.szMeals .recipes .szPick{background:#166145;color:white;padding:6px 12px;border-radius:6px}
+.daily.szMeals .recipes .szPick{display:inline-flex;font-size:16px;font-weight:700;margin:8px;align-self:flex-start}
 .accountMain .daily .week{gap:0}
 .accountMain .daily .week button{min-width:0}
 .unified .daily.daybar nav{gap:4px}

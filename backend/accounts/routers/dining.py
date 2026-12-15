@@ -172,14 +172,18 @@ def menus(elder_id:int,menu_date:dt.date,db:Session=Depends(get_db),user:User=De
         candidates=[i.dish for i in m.items if not i.removed_at and (i.remain is None or i.remain>0)]
         allowed,excluded=filter_menu(candidates,constraints)
         from ..services.ranker import rank
-        ranked,_=rank(db,db.get(ElderlyProfile,elder_id),allowed,constraints,menu_date,m.meal_type.value,top_k=max(1,len(allowed))) if allowed else ([],{})
+        from .recommend import _reasons
+        ranked,meta=rank(db,db.get(ElderlyProfile,elder_id),allowed,constraints,menu_date,m.meal_type.value,top_k=max(1,len(allowed))) if allowed else ([],{})
+        reasons = {r['dish'].id: [text.replace('老人','用户') for text in
+                   _reasons(r, constraints, meta, meta['weights'])[:2]] or ['已按档案筛选，综合排序靠前']
+                   for r in ranked[:3]}
         recommended_ids={r['dish'].id for r in ranked[:3]}
         ordered=[r['dish'] for r in ranked]
         ranked_ids={d.id for d in ordered}
         ordered.extend(d for d in allowed if d.id not in ranked_ids)
         result.append({'id':m.id,'meal_type':m.meal_type.value,'date':m.menu_date.isoformat(),
             'deadline':m.deadline_at.isoformat(),'open':m.status==MenuStatus.published and not m.locked_at and m.deadline_at>dt.datetime.now(),
-            'items':[dict(dish_dict(d),recommended=d.id in recommended_ids,remaining=next((i.remain for i in m.items if i.dish_id==d.id),None)) for d in ordered],
+            'items':[dict(dish_dict(d),recommended=d.id in recommended_ids,reasons=reasons.get(d.id,[]),remaining=next((i.remain for i in m.items if i.dish_id==d.id),None)) for d in ordered],
             'excluded':[{'name':x['dish'].name,'reasons':x['reasons']} for x in excluded]})
     return {'context':ctx,'meals':result,'constraints':constraints.summary()}
 

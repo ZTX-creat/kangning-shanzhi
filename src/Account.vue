@@ -4,6 +4,7 @@ import {Volume2,Type,Bell,ChevronRight,RefreshCw,HeartPulse} from 'lucide-vue-ne
 import AssistantPanel from './views/AssistantPanel.vue'
 import DailyNav from './components/DailyNav.vue'
 import Meals from './views/Meals.vue'
+import FeatureIndex from './views/FeatureIndex.vue'
 import Letters from './views/Letters.vue'
 import VideoPlayer from './components/VideoPlayer.vue'
 import type { VideoData,AssistantCitation } from './types'
@@ -127,7 +128,9 @@ onMounted(()=>{watchSpeaking(v=>reading.value=v);if(token.value)auth()})
           </section>
           <Letters v-if="['care','wishes'].includes(data.page)" :key="data.page+data.id" :data="data" :forms="forms"/>
           <Meals v-if="['home','calendar','menu','recipes','records'].includes(data.page)" :key="[data.page,data.day,data.id,data.askMeal].join('-')" :data="data" :forms="forms" :large="large"/>
-          <div v-if="['food','well','me','family','all'].includes(data.page)" class="accountLinks">
+          <FeatureIndex v-if="data.page==='all'" :key="data.id" :data="data"/>
+          <div v-if="['food','well','me','family'].includes(data.page)" class="accountLinks">
+            <a href="#/all" v-if="data.page==='me'">全部功能<ChevronRight/></a>
             <h1 v-if="['food','well','all'].includes(data.page)">{{data.page==='food'?'饮食安排':data.page==='all'?'全部功能':'健康服务'}}</h1>
             <a href="#/well" v-if="data.page==='me'">健康服务<ChevronRight/></a>
             <a v-for="[path,label] in data.links" :key="path" :href="'#/'+path">{{label}}<ChevronRight/></a>

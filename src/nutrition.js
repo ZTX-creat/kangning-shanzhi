@@ -28,17 +28,47 @@ async function nutritionPeople(){NUTRITION.people=await API('/nutrition/people')
 async function nutritionPerson(id){const [p,alg,res]=await Promise.all([API('/nutrition/people/'+id),API('/dict/allergen'),API('/dict/restriction')]);NUTRITION.selected=id;const h=p.health||{};const checks=(items,name,current)=>`<div class="console-checks">${items.map(x=>`<label><input type="checkbox" name="${name}" value="${E(x.code)}" ${current.some(v=>v.code===x.code)?'checked':''}>${E(x.name)}</label>`).join('')}</div>`;consoleFrame(`<button class="secondary" id="backPeople">← 返回服务用户</button><h2>${E(p.name)} · 饮食档案</h2><section class="supplier-panel"><h2>营养目标</h2><form id="nutritionTargets"><div class="supplier-fields">${inputField('target_energy_kcal','每日能量目标（千卡）',h.target_energy_kcal??'','number','required min="1" max="10000"')}${inputField('target_protein_g','每日蛋白质目标（克）',h.target_protein_g??'','number','required min="1" max="500" step="0.1"')}${inputField('target_sodium_mg','每日钠目标上限（毫克）',h.target_sodium_mg??'','number','required min="1" max="20000"')}<label class="wide">制定依据与说明<textarea name="note" required maxlength="1000">${E(h.nutrition_note||'')}</textarea></label></div><button>保存专业目标</button></form></section><section class="supplier-panel"><h2>过敏与饮食限制</h2><form id="nutritionConstraints"><h3>已确认过敏原</h3>${checks(alg.items,'allergens',p.allergens||[])}<h3>已确认饮食限制</h3>${checks(res.items,'restrictions',p.restrictions||[])}<label>本次核验依据<textarea name="note" required maxlength="1000" placeholder="记录核实信息，取消项目也需填写依据"></textarea></label><button>保存核验结果</button></form></section>`);document.getElementById('backPeople').onclick=nutritionPeople;document.getElementById('nutritionTargets').onsubmit=async e=>{e.preventDefault();try{const b=fields(e.target);['target_energy_kcal','target_protein_g','target_sodium_mg'].forEach(k=>b[k]=Number(b[k]));await API('/nutrition/people/'+id+'/targets','PUT',b);notice('营养目标已保存')}catch(e){notice(e.message)}};document.getElementById('nutritionConstraints').onsubmit=async e=>{e.preventDefault();try{const form=e.target;await API('/nutrition/people/'+id+'/constraints','PUT',{allergens:[...form.querySelectorAll('[name=allergens]:checked')].map(e=>e.value),restrictions:[...form.querySelectorAll('[name=restrictions]:checked')].map(e=>e.value),note:form.elements.note.value});notice('专业核验结果已保存')}catch(e){notice(e.message)}}}
 async function nutritionSubmissions(){const [rows,alg,res]=await Promise.all([API('/nutrition/submissions'),API('/dict/allergen'),API('/dict/restriction')]);const name=(code,items)=>items.find(i=>i.code===code)?.name||code;consoleFrame(`<h2>健康补充审核</h2><section class="supplier-panel">${rows.map(s=>`<article class="console-list-item"><h3>${E(s.name)} ${TAG(s.status==='pending'?'待核实':s.status==='approved'?'已确认':'未通过')}</h3><p>过敏原：${s.allergens.map(c=>E(name(c,alg.items))).join('、')||'无新增'}</p><p>饮食限制：${s.restrictions.map(c=>E(name(c,res.items))).join('、')||'无新增'}</p><p>${E(s.note)}</p>${s.status==='pending'?`<label>核实依据或驳回原因<textarea id="healthReview${s.id}" maxlength="500"></textarea></label><div class="supplier-actions"><button data-health-review="${s.id}" data-approve="true">确认补充</button><button class="secondary" data-health-review="${s.id}" data-approve="false">驳回补充</button></div>`:`<p>${E(s.review_note)}</p>`}</article>`).join('')||'<p class="console-empty">暂无授权用户的健康补充。</p>'}</section>`);document.querySelectorAll('[data-health-review]').forEach(b=>b.onclick=async()=>{try{await API('/nutrition/submissions/'+b.dataset.healthReview,'PUT',{approve:b.dataset.approve==='true',note:document.getElementById('healthReview'+b.dataset.healthReview).value.trim()});await nutritionSubmissions()}catch(e){notice(e.message)}})}
 async function nutritionInstitutions(){const [rows,directory]=await Promise.all([API('/nutrition/institution-requests'),API('/institutions/directory?kind=nursing_home')]);consoleFrame(`<h2>养老院服务关系</h2><section class="supplier-panel"><h2>申请关联养老院</h2><p>由养老院机构账号确认，通过后才能服务本院用户。</p><form id="nutritionJoin"><label>已登记养老院<select name="institution_id">${directory.items.map(i=>`<option value="${i.id}">${E(i.name)}</option>`).join('')}</select></label><label>服务说明<textarea name="note" maxlength="500" required></textarea></label><button>提交关联申请</button></form></section><section class="supplier-panel"><h2>我的机构关系</h2>${rows.map(r=>`<article class="console-list-item"><h3>${E(r.institution_name)} ${TAG(STATUS_TEXT[r.status])}</h3><p>${E(r.note)}</p><p>${E(r.review_note)}</p></article>`).join('')||'<p>暂无关联申请。</p>'}</section>`);document.getElementById('nutritionJoin').onsubmit=async e=>{e.preventDefault();try{const d=fields(e.target);d.institution_id=Number(d.institution_id);await API('/nutrition/institution-requests','POST',d);notice('已提交，等待养老院确认');await nutritionInstitutions()}catch(e){notice(e.message)}}}
-async function nutritionAssessment(){const people=await API('/nutrition/people');consoleFrame(`<h2>菜单适配评估</h2><section class="supplier-panel"><form id="assessmentForm" class="console-toolbar"><label>服务用户<select name="profile_id">${people.map(p=>`<option value="${p.id}" ${NUTRITION.selected===p.id?'selected':''}>${E(p.name)}</option>`).join('')}</select></label>${inputField('menu_date','用餐日期',NUTRITION.day,'date','required')}<button ${people.length?'':'disabled'}>评估适配情况</button></form><div id="assessmentResult">${people.length?'选择用户和日期，查看菜品适配与排除原因。':'暂无获授权用户。'}</div></section>`);document.getElementById('assessmentForm').onsubmit=async e=>{e.preventDefault();try{const d=fields(e.target);NUTRITION.selected=Number(d.profile_id);NUTRITION.day=d.menu_date;const r=await API('/nutrition/assessment/'+d.profile_id+'?menu_date='+d.menu_date);const excluded=xs=>xs.map(x=>`<p>${E(x.name)}：${x.reasons.map(E).join('；')}</p>`).join('')||'<p>暂无排除项目。</p>';document.getElementById('assessmentResult').innerHTML=`<p class="console-panel-note">${E(r.note)}</p>${r.mode==='personal'?`<h3>平台食谱候选 ${r.items.length} 道</h3><p>${r.items.map(d=>E(d.name)).join('、')||'暂无合适食谱'}</p><h3>排除原因</h3>${excluded(r.excluded)}`:r.meals.map(m=>`<h3>${{breakfast:'早餐',lunch:'午餐',dinner:'晚餐'}[m.meal_type]}</h3><p>可选：${m.items.map(d=>E(d.name)).join('、')||'无'}</p><details><summary>不适配菜品 ${m.excluded.length} 道</summary>${excluded(m.excluded)}</details>`).join('')||'<p>该日尚无机构菜单。</p>'}`}catch(e){notice(e.message)}}}
+const mealNames={breakfast:'早餐',lunch:'午餐',dinner:'晚餐'}
+function report(r){
+  const {targets,rows}=r.analysis
+  const names={energy_kcal:'能量（千卡）',protein_g:'蛋白质（克）',fat_g:'脂肪（克）',carb_g:'碳水（克）',sodium_mg:'钠（毫克）'}
+  const keys=Object.keys(names)
+  const groups=Object.entries({actual:'实际饮食',order:'已订餐食',plan:'膳食计划'}).map(([source,label])=>{
+    const group=rows.filter(x=>x.source===source)
+    if(!group.length)return ''
+    const totals=keys.map(k=>group.some(x=>x.totals[k]==null)?null:group.reduce((v,x)=>v+x.totals[k],0))
+    const cells=values=>values.map(v=>`<td>${v==null?'缺数据':Number(v.toFixed(2))}</td>`).join('')
+    const body=Object.entries(mealNames).map(([key,meal])=>{
+      const x=group.find(row=>row.meal===key)
+      if(!x)return ''
+      return `<tr><td><b>${meal}</b><br>${x.foods.map(i=>`${E(i.name)} × ${i.qty}`).join('、')}
+        ${x.warnings.map(w=>`<p class="supplier-error">需复核 · ${E(w)}</p>`).join('')}</td>${cells(keys.map(k=>x.totals[k]))}</tr>`
+    }).join('')
+    return `<h3>${label} · ${group.length} 餐</h3><div style="overflow:auto"><table style="min-width:710px;width:100%;text-align:left">
+      <thead><tr><th>餐次与份量</th>${keys.map(k=>`<th>${names[k]}</th>`).join('')}</tr></thead>
+      <tbody>${body}<tr><th>已列餐次合计</th>${cells(totals)}</tr>
+      <tr><th>每日目标</th>${keys.map(k=>`<td>${targets[k]??'—'}</td>`).join('')}</tr>
+      <tr><th>占每日目标</th>${keys.map((k,i)=>`<td>${targets[k]>0&&totals[i]!=null?(totals[i]*100/targets[k]).toFixed(1)+'%':'—'}</td>`).join('')}</tr></tbody></table></div>`
+  }).join('')
+  const menus=r.mode==='personal'?[{items:r.items,excluded:r.excluded}]:r.meals
+  return `<p class="console-panel-note">${E(r.note)}</p><h2>整餐营养分析</h2>
+    ${groups?`<p>按标准份估算，各组独立统计。缺数据的指标不计合计，未设目标显示“—”。</p>${groups}`:'<p>当天还没有计划、有效订单或实际饮食记录。</p>'}
+    <h2>候选菜品与排除原因</h2>${menus.map(m=>`<h3>${mealNames[m.meal_type]||'居家食谱'}</h3>
+      <p>可选：${m.items.map(x=>E(x.name)).join('、')||'无'}</p><details><summary>不适配菜品 ${m.excluded.length} 道</summary>
+      ${m.excluded.map(x=>`<p>${E(x.name)}：${x.reasons.map(E).join('；')}</p>`).join('')}</details>`).join('')||'<p>暂无候选菜单。</p>'}`
+}
 async function nutritionDishes(){const [rows,alg]=await Promise.all([API('/nutrition/dishes'),API('/dict/allergen')]);const allergenName=code=>alg.items.find(a=>a.code===code)?.name||code;consoleFrame(`<h2>菜品信息核对</h2><p class="console-intro">核对平台食谱及负责养老院的菜品，记录营养、过敏原与质地的核验结果。</p><div class="supplier-grid">${rows.map(d=>`<section class="supplier-panel"><small>${E(d.institution)}</small><h2>${E(d.name)}</h2><p>质地：${d.texture_level??'未填写'}级 · ${d.allergen_checked?'过敏原已标注核验':'过敏原未核验'}</p><p>能量 ${d.nutrition?.energy_kcal??'—'} 千卡 · 蛋白质 ${d.nutrition?.protein_g??'—'} 克 · 钠 ${d.nutrition?.sodium_mg??'—'} 毫克</p><p>过敏原：${d.allergens.map(a=>E(allergenName(a.code))).join('、')||'未列出'}</p><p>${TAG({unchecked:'待专业核对',verified:'已专业核对',needs_revision:'需补充修正'}[d.check_status])}</p><p>${E(d.check_note)}</p><button class="secondary" data-dish-check="${d.id}">填写核对记录</button></section>`).join('')}</div>`);document.querySelectorAll('[data-dish-check]').forEach(b=>b.onclick=()=>{const modal=consoleModal(`<h2>记录菜品核对结果</h2><form id="dishCheck"><label>核对结果<select name="status"><option value="verified">已核对</option><option value="needs_revision">需补充修正</option></select></label><label>依据及修正建议<textarea name="note" required maxlength="1000"></textarea></label><button>保存核对记录</button></form>`);modal.querySelector('form').onsubmit=async e=>{e.preventDefault();try{await API('/nutrition/dishes/'+b.dataset.dishCheck+'/checks','POST',fields(e.target));modal.remove();await nutritionDishes()}catch(e){notice(e.message)}}})}
 async function nutritionContent(){const rows=await API('/governance/my-content');consoleFrame(`<div class="supplier-section-title"><h2>饮食知识与小课堂</h2><button id="newKnowledge">＋ 新增内容</button></div><section class="supplier-panel">${rows.map(c=>`<article class="console-list-item"><h3>${E(c.title)} ${TAG(STATUS_TEXT[c.status])}</h3><p>${c.kind==='lesson'?'小课堂':'饮食知识'} · ${E(c.summary)}</p><p>${E(c.review_note)}</p><button class="secondary" data-edit-content="${c.id}">编辑 / 提交审核</button></article>`).join('')||'<p>暂无内容。</p>'}</section>`);document.getElementById('newKnowledge').onclick=()=>contentEditor();document.querySelectorAll('[data-edit-content]').forEach(b=>b.onclick=()=>contentEditor(rows.find(c=>c.id===b.dataset.editContent)))}
 async function contentEditor(c){try{const cats=await API('/governance/categories');const modal=consoleModal(`<h2>${c?'编辑':'新增'}内容</h2><form id="knowledgeEditor"><div class="supplier-fields"><label>内容类型<select name="kind" id="contentKind"><option value="knowledge">饮食知识</option><option value="lesson">小课堂</option></select></label><label>分类<select name="category" id="contentCategory"></select></label>${inputField('title','标题',c?.title,'text','required maxlength="100"')}${inputField('summary','简述',c?.summary,'text','required maxlength="300"')}</div><label>正文（每段一行）<textarea name="body" required style="min-height:180px">${E(c?.body.join('\n')||'')}</textarea></label>${inputField('source','来源名称',c?.source,'text','maxlength="200"')}${inputField('url','来源原文链接',c?.url,'url','maxlength="500"')}<p class="supplier-form-note">饮食知识需注明来源。修改已发布内容后需重新审核。</p><div class="supplier-actions"><button value="submit">提交审核</button><button value="draft" class="secondary">保存草稿</button></div></form>`);const form=modal.querySelector('form'),kind=form.elements.kind;kind.value=c?.kind||'knowledge';const sync=()=>{form.elements.category.innerHTML=cats.filter(x=>x.kind===kind.value&&x.active).map(x=>`<option value="${E(x.code)}">${E(x.name)}</option>`).join('')};sync();if(c)form.elements.category.value=c.category;kind.onchange=sync;form.onsubmit=async e=>{e.preventDefault();try{const d=fields(form);d.body=d.body.split('\n').map(x=>x.trim()).filter(Boolean);d.submit=e.submitter?.value==='submit';await API('/governance/content'+(c?'/'+c.id:''),c?'PUT':'POST',d);modal.remove();await nutritionContent();notice(d.submit?'内容已提交审核':'草稿已保存')}catch(e){notice(e.message)}}}catch(e){notice(e.message)}}
 
 
 
-const showAssessment=nutritionAssessment
-nutritionAssessment=async function(){
-  await showAssessment()
+async function nutritionAssessment(){
+  const people=await API('/nutrition/people')
+  if(CONSOLE.page!=='assessment')return
+  consoleFrame(`<h2>菜单适配评估</h2><section class="supplier-panel"><form id="assessmentForm" class="console-toolbar"><label>服务用户<select name="profile_id">${people.map(p=>`<option value="${p.id}" ${NUTRITION.selected===p.id?'selected':''}>${E(p.name)}</option>`).join('')}</select></label>${inputField('menu_date','用餐日期',NUTRITION.day,'date','required')}<button ${people.length?'':'disabled'}>评估适配情况</button></form><div id="assessmentResult" aria-live="polite">${people.length?'':'暂无获授权用户。'}</div></section>`)
   const form=document.getElementById('assessmentForm')
+  const result=document.getElementById('assessmentResult')
   const actual=document.createElement('section')
   actual.className='supplier-panel'
   form.parentNode.after(actual)
@@ -47,21 +77,27 @@ nutritionAssessment=async function(){
     const {profile_id,menu_date}=fields(form)
     const id=++revision
     actual.replaceChildren()
-    if(!profile_id||!menu_date)return
+    if(!profile_id)return
+    result.textContent=menu_date?'正在汇总餐食…':'请选择日期'
+    if(!menu_date)return
+    NUTRITION.selected=Number(profile_id)
+    NUTRITION.day=menu_date
     try{
-      const records=await API(`/personal/records/${profile_id}?record_date=${menu_date}`)
+      const [records,data]=await Promise.all([API(`/personal/records/${profile_id}?record_date=${menu_date}`),
+        API(`/nutrition/assessment/${profile_id}?menu_date=${menu_date}`)])
       if(id!==revision)return
+      result.innerHTML=report(data)
       actual.innerHTML='<h3>实际饮食与感受</h3>'+Object.entries({breakfast:'早餐',lunch:'午餐',dinner:'晚餐'}).map(([key,label])=>{
         const r=records.find(row=>row.meal_type===key)
         return `<p><strong>${label}</strong> · ${r?r.items.map(i=>E(i.name)).join('、')+' · '+({like:'喜欢',normal:'一般',dislike:'不喜欢'}[r.feeling])+' '+E(r.note):'未记录'}</p>`
       }).join('')
-    }catch(e){if(id===revision)actual.textContent=e.message}
+    }catch(e){if(id===revision)result.textContent=e.message}
   }
   form.addEventListener('change',()=>{
     document.getElementById('assessmentResult').replaceChildren()
     reload()
   })
-  form.addEventListener('submit',reload)
+  form.addEventListener('submit',e=>{e.preventDefault();reload()})
   await reload()
 }
 return token?consoleBoot():nutritionRegister()

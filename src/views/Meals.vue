@@ -17,7 +17,9 @@ const row=computed(()=>s.value.rows.find(r=>r.key===slot.value))
 const currentMenu=computed(()=>s.value.menus.find(m=>m.meal_type===slot.value))
 const list=computed(()=>menu?currentMenu.value?.items||[]:s.value.catalog)
 const groups=computed(()=>[...new Set(list.value.map(d=>d.category))])
-const filtered=computed(()=>list.value.filter(d=>(!group.value||group.value===d.category)&&
+const recommendedOnly=ref(false)
+const recommended=computed(()=>list.value.filter(d=>d.recommended))
+const filtered=computed(()=>list.value.filter(d=>(!recommendedOnly.value||d.recommended)&&(!group.value||group.value===d.category)&&
   [d.name,d.ingredients,...(d.reasons||[])].join(' ').includes(q.value.trim())))
 const week=computed(()=>Array.from({length:7},(_,i)=>offset(s.value.day,i-3)))
 const feature=computed(()=>{
@@ -45,6 +47,7 @@ function loadSelection(){
 function changeSlot(key){
   if(!menu)return go('recipes',s.value.day,key)
   slot.value=key
+  recommendedOnly.value=false
   group.value=q.value=error.value=''
   loadSelection()
 }
@@ -121,12 +124,12 @@ onMounted(()=>{
         <div v-else class="szEmpty"><Utensils/>{{s.bound?s.institution:'家常菜谱'}}</div>
         <div class="featureText">
           <div class="inline between">
-            <b><Utensils/>{{s.bound?'院内菜单':'今日推荐'}} · {{s.mealLabel}}</b>
+            <b><Utensils/>{{s.bound?(feature.some(d=>d.recommended)?'院内推荐':'院内菜单'):'今日推荐'}} · {{s.featureDay!==s.day?label(s.featureDay):''}}{{s.mealLabel}}</b>
             <button v-if="feature.length&&list.length>feature.length" @click="turn++"><RefreshCw/>换一组</button>
           </div>
           <h2>{{feature.map(d=>d.name).join('、')||s.hint}}</h2>
           <div class="inline">
-            <button class="strong" @click="go(s.bound?'menu':'recipes',s.day,s.focus)">{{s.bound?'院内选餐':'挑选菜谱'}}<ArrowRight/></button>
+            <button class="strong" @click="go(s.bound?'menu':'recipes',s.featureDay,s.focus)">{{s.bound?'院内选餐':'挑选菜谱'}}<ArrowRight/></button>
             <button v-if="feature.length" @click="forms.dish(feature[0].id)"><BookOpen/>看详情</button>
             <button v-else-if="s.bound" @click="go('menu',offset(s.day,1))">看明天</button>
           </div>
@@ -154,7 +157,7 @@ onMounted(()=>{
       </section>
     </div>
     <section v-if="home" class="quick">
-      <button v-if="simple" @click="go(s.bound?'menu':'recipes',s.day,s.focus)"><Utensils/>{{s.bound?'院内选餐':'挑选菜谱'}}<ChevronRight/></button>
+      <button v-if="simple" @click="go(s.bound?'menu':'recipes',s.featureDay,s.focus)"><Utensils/>{{s.bound?'院内选餐':'挑选菜谱'}}{{s.featureDay!==s.day?' · '+label(s.featureDay):''}}<ChevronRight/></button>
       <template v-if="!s.bound&&!simple">
         <button @click="go('recipes')"><ChefHat/>自己做饭<ChevronRight/></button>
         <button @click="go('service',s.day,slot,'delivery')"><Bike/>送餐到家<ChevronRight/></button>
@@ -187,6 +190,11 @@ onMounted(()=>{
       <p v-if="menu">{{person.context.institution_name||'尚未选择供餐机构'}} · {{currentMenu?.open?'截止 '+currentMenu.deadline.replace('T',' ').slice(0,16):currentMenu?'选餐已截止':'本餐暂无菜单'}}</p>
       <button v-if="menu&&!s.bound" class="soft" @click="go('service')">选择机构与就餐方式</button>
       <div class="find"><Search/><input v-model="q" type="search" aria-label="搜索菜谱" placeholder="搜索菜名或食材"><button @click="listen" title="语音搜索"><Mic/></button></div>
+      <div v-if="menu&&recommended.length" class="inline between szPicks">
+        <b>为{{s.family?person.name:'您'}}推荐 · {{recommended.length}} 道</b>
+        <button class="soft" :aria-pressed="recommendedOnly" @click="recommendedOnly=!recommendedOnly;group=q=''">{{recommendedOnly?'查看全部菜品':'只看推荐'}}</button>
+      </div>
+      <button v-if="menu&&!currentMenu" class="soft" @click="go('menu',offset(s.day,1))">查看次日菜单<ChevronRight/></button>
       <div class="chips"><button v-for="c in ['',...groups]" :key="c" :aria-pressed="group===c" @click="group=c">{{s.categories[c]||c||'全部'}}</button></div>
       <details v-if="(menu?currentMenu?.excluded:s.excluded)?.length">
         <summary>查看不适合的菜品及原因</summary>
@@ -198,6 +206,7 @@ onMounted(()=>{
       <div class="recipes">
         <article v-for="d in home?list.filter(d=>d.image&&!feature.includes(d)).slice(0,4):filtered" :key="d.id">
           <button @click="forms.dish(d.id)">
+            <span v-if="d.recommended" class="szPick">为您推荐</span>
             <img v-if="d.image" :src="d.image" :alt="d.name" loading="lazy">
             <span v-else class="szCategory"><ChefHat/>{{s.categories[d.category]}}</span>
             <b>{{d.name}}</b>

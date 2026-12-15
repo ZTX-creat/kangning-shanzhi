@@ -236,7 +236,19 @@ async function overview(s){
   ])
   s.intake=intake
   s.menus=ideas.meals||[]
-  const suggestion=ideas.meals?ideas.meals.find(m=>m.open&&m.meal_type===s.askMeal)||ideas.meals.find(m=>m.open):ideas
+  const available=m=>m.open&&m.items.length
+  let suggestion=ideas.meals?ideas.meals.find(m=>available(m)&&m.meal_type===s.askMeal)||ideas.meals.find(available):ideas
+  s.featureDay=day
+  if(s.page==='home'&&s.bound&&!suggestion&&!ideas.message&&ideas.context.active){
+    const next=new Date(day+'T12:00:00')
+    for(let i=1;i<=7;i++){
+      next.setDate(next.getDate()+1)
+      const date=[next.getFullYear(),String(next.getMonth()+1).padStart(2,'0'),String(next.getDate()).padStart(2,'0')].join('-')
+      const future=await req(`/dining/menus/${id}?menu_date=${date}`)
+      suggestion=['breakfast','lunch','dinner'].map(key=>future.meals.find(m=>m.meal_type===key&&available(m))).find(Boolean)
+      if(suggestion){s.featureDay=date;break}
+    }
+  }
   s.catalog=suggestion?.items||[]
   s.focus=suggestion?.meal_type||s.askMeal
   s.constraints=ideas.constraints

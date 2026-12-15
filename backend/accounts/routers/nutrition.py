@@ -184,12 +184,16 @@ def review_submission(submission_id:int,b:DecisionIn,db:Session=Depends(get_db),
 def assessment(profile_id:int,menu_date:dt.date,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
     ensure_scope(db,user,profile_id)
     from .dining import menus
-    from .personal import recommendations
+    from .personal import recommendations, unknown_risk
+    from ..services.meal_analysis import analyze
+    analysis = analyze(db, profile_id, menu_date)
+    if unknown_risk(db,profile_id):
+        return dict(mode='institution', meals=[], analysis=analysis, note='健康说明待核实，暂缓推荐。下方仅统计已有记录。')
     result=menus(profile_id,menu_date,db,user)
     if not result['context']['active']:
         r=recommendations(profile_id,meal_type='lunch',plan_date=menu_date,q='',category='',db=db,user=user)
-        return dict(mode='personal',items=r['items'],excluded=r['excluded'],note='按用户档案筛选平台食谱；并非已完成整餐营养评估。')
-    return dict(mode='institution',meals=result['meals'],note='逐道核对限制与质地；整餐搭配仍需结合份量和个人目标评估。')
+        return dict(mode='personal',items=r['items'],excluded=r['excluded'],analysis=analysis,note='居家食谱按当前档案筛选。')
+    return dict(mode='institution',meals=result['meals'],analysis=analysis,note='机构菜单按当前档案筛选，已售罄菜品不在候选中。')
 @router.get('/dishes')
 def dishes(db:Session=Depends(get_db),user:User=Depends(get_current_user)):
     require_nutritionist(db,user);iids=institution_ids(db,user.id);owners={p.dish_id:p.institution_id for p in db.scalars(select(SupplierProduct))};out=[]
