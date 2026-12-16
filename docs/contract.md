@@ -210,6 +210,17 @@ AI 回答不替用户下单、不修改医嘱/档案；急症、用药、提示�
 - `GET /nutrition/assessment/{profile_id}?menu_date=` 新增 `analysis`：`targets` 为能量、蛋白质、钠的每日目标，`rows` 按 `source`（`actual | order | plan`）和餐次给出 `foods`、`warnings`、`totals`（能量、蛋白质、脂肪、碳水、钠）；任一条目缺少某营养字段时该组该字段返回 `null`；存在待核实健康补充时返回提示并暂缓候选推荐；
 - 「全部功能」分组 / 搜索为前端 `src/views/FeatureIndex.vue`，不新增后端接口。
 
+### 长辈模式、三级家属授权与并发（2026-12-16）
+
+| 能力 | 接口 / 规则 |
+| --- | --- |
+| 显示模式 | `GET /dining/people` 返回当前档案的 `display`（`standard` / `senior` / `null`）；`PUT /family/display/{pid}` 接受 `{mode}`，仅本人或具有 `manage` 权限的已关联家属可设置；长辈模式的一餐一屏选餐在 `MealDeck.vue` 完成，不改变安全过滤与每日目标 |
+| 家属三级权限 | `FamilyScope`（`view` 日常关注 / `manage` 辅助管理 / `order` 代为选餐）；`PUT /family/scope/{fid}/{pid}` 仅长者本人可调整；`ensure_person(..., access)` 在服务端按级别强制校验；`GET /family/connections` 返回 `level`；`GET /family/activity/{pid}` 返回家人协助记录 |
+| 邀请与同意 | `PUT /family/invitations/{id}` 接受 `{approve, level}`；同意时若尚无关联，建立 `FamilyLink` 并将所选 `level` 写入 `FamilyScope`；`GET /family/messages` 返回 `can_decide`，本人可拒绝或忽略 |
+| 并发校验 | `POST /dining/orders/{elder_id}` 与 `PUT /personal/plans/{profile_id}` 接受 `expected_revision`；当前 revision 来自订单 `revision`（`submitted_at`）或计划 `revision`（`updated_at`），不一致返回 `409`；餐饮写入使用数据库锁串行提交 |
+| 退餐边界 | 特殊餐或暂停供餐（`hold`）的订单不可直接取消，返回 `409` 并提示联系护理；`GET /dining/orders/{elder_id}` 返回 `family_name`、`special`、`care_meal`、`hold` 与履约信息 |
+| 快速记录 | 饮食记录条目允许 `servings=0`（没有吃）；摄入与营养分析忽略 0 份条目；`analysis` 中被快速估算的实际饮食行会标记 `estimated=true` |
+
 ## 餐次与截止
 
 | 餐次 | 供餐 | 截止 |

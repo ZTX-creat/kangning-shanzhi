@@ -78,6 +78,15 @@
 - 新增 `backend/accounts/services/meal_analysis.py`：按标准份汇总实际饮食、有效订餐和膳食计划，分别输出能量、蛋白质、脂肪、碳水、钠的每餐小计、合计、每日目标与占比；缺数据不累计并标为缺数据；营养师端菜单适配评估返回 `analysis`；
 - 新增 `backend/accounts/demo_week.py` 本地演示数据刷新脚本（仅针对准备好的本地演示库）；新增 `tests/meal-flow.mjs` 端到端验收脚本。
 
+### 长辈模式、三级家属授权与并发边界（2026-12-16）
+
+- 首次进入在「长辈模式 · 大图选餐」与「标准模式 · 完整首页」之间选择，偏好保存在 `display_preference`；`PUT /family/display/{pid}` 仅本人或具有 `manage` 权限的已关联家属可设置，并写审计；
+- 新增 `MealDeck.vue` 一餐一屏选餐：按荤 / 豆蛋、蔬菜、主食 / 粥与汤分组给出整餐搭配，支持图片换菜、上一份 / 换一份、语音听读、语音操作（换一份、不想吃某菜、清淡一点）和一步步选菜；整餐营养与每日目标百分比同时显示，档案限制按单份检查，缺营养数据时显示待补充而不以 0 代替；
+- 新增 `FamilyAccess.vue` 与三级授权：`view`（日常关注）、`manage`（辅助管理）、`order`（代为选餐）；`PUT /family/scope/{fid}/{pid}` 仅长者本人可调整，服务端 `ensure_person(..., access)` 按级别强制校验；`GET /family/activity/{pid}` 返回家人协助记录；邀请确认时为关联写入所选权限级别；
+- 订餐提交与膳食计划保存增加 `expected_revision`，并发覆盖时返回 409；特殊餐或暂停供餐的订单不可直接退餐，返回 409 并提示联系护理；家庭代订订单返回 `family_name`、`special`、`care_meal`、`hold` 与履约信息；
+- 快速饮食记录允许 `servings=0`（没有吃），摄入与整餐营养分析忽略 0 份条目并标记 `estimated`；
+- 新增 `tests/senior_flow.py`、`tests/senior.mjs`、`tests/meal-deck.mjs` 与 `tests/senior_live.py / senior_live.mjs` 验收脚本；README 增补首次模式选择、长辈模式一餐一屏、问膳知快捷操作、三级授权与消息授权截图，并更新「全部功能」的分组、置顶和搜索截图（截图现共 70 张）。
+
 ### 测试
 
 - 2026-12-15 本地复验：后端 65 个测试（API 权限/流程、安全过滤、推荐边界、院区审计、ALS/BPR/NCF 实验一致性、内容可见性/审核/菜谱安全/收藏历史、AI 降级/拦截/Mock、私密留言、官方导入/SSRF、居家膳食/授权/供货流程）全部通过；
@@ -85,6 +94,8 @@
 - 浏览器：Chrome 无头验收覆盖居家首页、三餐计划/记录、家人协助与授权、机构助餐、长者端搜索/加餐/确认、健康知识/菜谱/收藏、护理五个栏目、配餐五个栏目、营养师内容库、管理端内容治理/实验/总览、320/390/768/1024/1440 宽度无横向溢出、无控制台错误。
 - 账号端端到端：`tests/meal-flow.mjs` 在隔离演示库通过，覆盖健康补充审核、推荐理由、订餐与履约、整餐营养分析、实际饮食记录以及「全部功能」搜索和「只看推荐」界面；`python -m backend.accounts.demo_week` 在已有演示库重复运行成功（0 个新菜单，未重复建单）。
 - 账号端人工脚本 `tests/account.mjs`、`tests/care.mjs`、`tests/shanzhi.mjs` 依赖本地独立测试库和账号清单文件，本次未纳入一键复验。
+- 2026-12-16 本地复验：后端 65 个单元测试仍全部通过；`npm run check` 零错误；Vite 构建成功；`tests/senior_flow.py` 在演示库副本通过，覆盖三级家属授权、模式设置、并发订餐与营养师分析；`tests/senior.mjs` 与 `tests/meal-deck.mjs` 在 320 / 390 / 1280 宽度通过，覆盖语音按钮、无横向溢出、换菜、换一份、订单提交前核对与家人代订流程。
+- 2026-12-16 截图：在隔离演示库副本与最新构建上生成长辈模式、首次模式选择、家人分级授权、消息授权和更新后的全部功能截图；未修改仓库中的 `data/` 与 `.env`。
 
 ## 演示与生产的差距
 
@@ -102,6 +113,14 @@ npm run check
 npm run build
 python -B -m unittest discover -s tests -p "test_*.py" -v
 node tests/browser.mjs
+
+# 长辈模式 / 一餐一屏（需要先构建 dist）
+node tests/senior.mjs dist
+node tests/meal-deck.mjs dist
+
+# 三级家属权限、模式设置与并发订餐（在演示库副本上运行）
+$env:PYTHONPATH = "$PWD"
+python -B tests/senior_flow.py data\kangning.sqlite3
 ```
 
 浏览器与构建需要允许子进程和可写临时目录；在受限沙箱中请把 `TEMP/TMP` 指向项目 `.tmp`，并允许 Playwright/Chrome 启动。

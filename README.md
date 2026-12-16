@@ -13,10 +13,12 @@ v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际�
 
 | 入口 | 核心能力 |
 | --- | --- |
-| 个人端（长者 / 家属） | 居家 / 院内首页与简洁首页、自动定位下一可订日的院内推荐；三餐计划与实际饮食记录；院内选餐的推荐理由与「只看推荐」筛选；菜谱与菜谱详情；健康知识、小课堂；家人协助与按项授权；送餐 / 社区助餐与取餐码；关怀留言与心愿；问膳知 AI；营养师服务与机构绑定；可搜索的全部功能入口 |
+| 个人端（长者 / 家属） | 首次进入选择标准 / 长辈模式；长辈模式支持一餐一屏大图选餐、图片换菜、换一份、语音听读与语音换菜、一步步选菜、问膳知快捷操作；居家 / 院内首页与简洁首页、自动定位下一可订日；三餐计划与实际饮食记录；院内选餐的推荐理由与「只看推荐」筛选；菜谱与菜谱详情；健康知识、小课堂；家人协助与三级授权（日常关注 / 辅助管理 / 代为选餐）、家人协助记录与消息授权；送餐 / 社区助餐与取餐码；关怀留言与心愿；问膳知 AI；营养师服务与机构绑定；可分组、置顶、搜索和语音查找的全部功能入口 |
 | 养老院 / 供餐机构端 | 机构入驻申请；菜品、每日菜单、订单与供餐统计；养老院另有高级护理与特殊配餐、特殊餐双标签、未选餐与配餐核对、住户心愿回复、营养师关联 |
 | 营养师端 | 营养师注册；服务用户授权；健康补充审核；菜品信息核对；菜单适配评估（整餐营养分析与每日目标对照）；知识与小课堂 |
 | 管理端 | 平台概览；账号与角色；营养师资质与机构入驻审核；机构管理与绑定申请；分类、内容治理与操作日志 |
+
+> 长者首次登录先选择「长辈模式 · 大图选餐」或「标准模式 · 完整首页」，之后可在「我的」切换；家人授权分为日常关注、辅助管理、代为选餐三级，本人在「消息与授权」确认权限级别并可随时调整。
 
 演示角色切换入口（`SHANZHI_ACCOUNT_PORTAL=0`）保留六个角色工作台：
 
@@ -31,7 +33,7 @@ v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际�
 
 ## 功能展示
 
-> 以下截图来自本地演示数据库；姓名、订单与业务数据均为虚构示例。
+> 以下 70 张截图来自本地演示环境；姓名、订单与业务数据均为虚构示例。
 
 ### 账号入口与个人端
 
@@ -42,6 +44,18 @@ v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际�
 | 营养师注册申请 | 个人首页 · 居家饮食 |
 | --- | --- |
 | ![营养师注册申请](docs/screenshots/account-nutrition-apply.png) | ![个人首页](docs/screenshots/account-home-desktop.png) |
+
+| 首次进入 · 选择使用方式 | 长辈模式 · 一餐一屏选餐 |
+| --- | --- |
+| ![首次进入选择使用方式](docs/screenshots/account-mode-choose.png) | ![长辈模式一餐一屏选餐](docs/screenshots/account-senior-home.png) |
+
+| 长辈模式 · 问膳知快捷操作 | 家属协助视图 · 手机 |
+| --- | --- |
+| ![长辈模式问膳知快捷操作](docs/screenshots/account-senior-assistant.png) | ![家属协助视图](docs/screenshots/account-assist-mobile.png) |
+
+| 家人能帮我做什么 · 三级授权 | 消息与授权 · 确认家人权限 |
+| --- | --- |
+| ![家人能帮我做什么](docs/screenshots/account-family.png) | ![消息与授权](docs/screenshots/account-family-messages.png) |
 
 | 绑定养老院首页 · 自动推荐下一可订日 | 简洁首页模式 |
 | --- | --- |
@@ -59,13 +73,9 @@ v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际�
 | --- | --- |
 | ![菜谱详情](docs/screenshots/account-recipe-detail.png) | ![院内选餐](docs/screenshots/account-menu.png) |
 
-| 院内推荐 · 只看推荐 | 家人协助与授权 |
+| 院内推荐 · 只看推荐 | 机构助餐与就餐方式选择 |
 | --- | --- |
-| ![院内推荐只看推荐](docs/screenshots/account-menu-recommended.png) | ![家人协助与授权](docs/screenshots/account-family.png) |
-
-| 家属协助视图 · 手机 | 机构助餐与就餐方式选择 |
-| --- | --- |
-| ![家属协助视图](docs/screenshots/account-assist-mobile.png) | ![机构助餐选择](docs/screenshots/account-service.png) |
+| ![院内推荐只看推荐](docs/screenshots/account-menu-recommended.png) | ![机构助餐选择](docs/screenshots/account-service.png) |
 
 | 助餐订单、送餐进度与取餐码 | 健康档案、过敏与禁忌补充 |
 | --- | --- |
@@ -83,7 +93,7 @@ v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际�
 | --- | --- |
 | ![我的心愿](docs/screenshots/account-wish.png) | ![营养师服务](docs/screenshots/account-nutrition-services.png) |
 
-| 机构查询与绑定 | 全部功能 · 分组与搜索 |
+| 机构查询与绑定 | 全部功能 · 分组、置顶与搜索 |
 | --- | --- |
 | ![机构查询与绑定](docs/screenshots/account-institutions.png) | ![全部功能](docs/screenshots/account-all.png) |
 
@@ -262,10 +272,10 @@ npm run dev
 
 ### 账号入口（默认）
 
-1. 用 `zhang / 123456` 登录：在「首页」查看今日三餐与下一步，安排膳食计划、记录实际饮食；在「菜谱 / 健康」查看菜谱与已审核知识；在「家人」邀请家人并按项授权（代订餐、代记饮食等）；在机构助餐中选择送餐到家或社区就餐并查看订单进度。
+1. 用 `zhang / 123456` 登录：首次进入先选择「长辈模式 · 大图选餐」或「标准模式 · 完整首页」（之后可在「我的」切换）。首页可查看今日三餐与下一步；长辈模式在首页展示一餐一屏推荐，支持听一听、说一说、换一份、换菜、一步步选菜、整餐营养核对和快捷问膳知；标准模式可安排膳食计划、记录实际饮食；在「菜谱 / 健康」查看菜谱与已审核知识；在「家人」邀请家人、调整三级权限并查看家人协助记录，在「消息与授权」确认权限级别；在机构助餐中选择送餐到家或社区就餐并查看订单进度。
 2. 用 `admin / admin123` 登录：审核机构入驻与营养师注册申请，查看机构、绑定申请、内容治理与操作日志。
 3. 登录页可自助注册供餐机构 / 营养师账号；演示数据与角色权限均为虚构示例和本地演示实现。
-4. 「全部功能」支持按关键词搜索；院内选餐可点「只看推荐」查看推荐理由；绑定养老院的首页会自动展示下一可订餐日的院内推荐；营养师端「菜单适配评估」会汇总实际饮食、订餐和计划的整餐营养，并与每日目标对照。
+4. 「全部功能」支持分组、置顶、按关键词与语音查找；院内选餐可点「只看推荐」查看推荐理由；绑定养老院的首页会自动展示下一可订餐日的院内推荐；营养师端「菜单适配评估」会汇总实际饮食、订餐和计划的整餐营养，并与每日目标对照。
 
 ### 演示角色切换模式（`SHANZHI_ACCOUNT_PORTAL=0`）
 
@@ -334,9 +344,10 @@ src/
   main.ts          按 /api/health 选择账号入口或演示入口
   Account.vue      默认账号入口：登录/注册与个人端
   accountForms.js  个人端页面（三餐、菜谱、家人、健康、机构等）
+  senior.css       长辈模式大字号、底部导航与触控样式
   management.js / nutrition.js / supplier.js  管理端 / 营养师端 / 机构端
   App.vue          六角色演示外壳（`SHANZHI_ACCOUNT_PORTAL=0`）
-  views/           Personal / Daily / Meals / Letters / HealthHub / Assistant / Care /
+  views/           Personal / Daily / Meals / MealDeck / FamilyAccess / Letters / HealthHub / Assistant / Care /
                    Kitchen / Governance / ContentStudio / FeatureIndex 等
   components/      DailyNav、DishCard、TrayPanel、SupplyDesk、Sheet、VideoPlayer、TrendChart
   lib/             API、格式化、语音、daily 数据类型
@@ -364,6 +375,9 @@ tests/
   browser.mjs      演示外壳的 Playwright 验收
   account.mjs / care.mjs / shanzhi.mjs  账号端人工验收脚本（需本地账号清单）
   meal-flow.mjs    推荐理由、整餐营养分析与订单履约端到端验收（需本地账号清单）
+  senior.mjs / meal-deck.mjs  长辈模式与一餐一屏选餐的 Playwright 验收
+  senior_flow.py   三级家属权限、模式设置与并发订餐验收
+  senior_live.py / senior_live.mjs  长辈模式在线流程验收（临时演示库 + 浏览器）
 ```
 
 ## 检查
@@ -378,7 +392,20 @@ node tests/browser.mjs
 
 浏览器测试使用本机 Chrome/Edge、Playwright 和独立临时数据库；需要可写临时目录。若在受限沙箱中运行，需允许 Playwright 启动浏览器子进程。
 
+长辈模式与一餐一屏的补充验收（构建前端后直接运行；会使用本机 Chrome）：
+
+```powershell
+node tests/senior.mjs dist
+node tests/meal-deck.mjs dist
+
+# 三级家属权限、模式设置与并发订餐（在演示库副本上运行）
+$env:PYTHONPATH = "$PWD"
+python -B tests/senior_flow.py data\kangning.sqlite3
+```
+
 对应的 npm 脚本为 `npm run test:api` 与 `npm run test:ui`。账号端的 `tests/account.mjs`、`tests/care.mjs`、`tests/shanzhi.mjs` 是针对独立测试库（默认 `http://127.0.0.1:8197`）的人工脚本，需要传入本地账号清单文件（不入库）并自行启动服务；`node tests/browser.mjs` 会自动使用隔离数据库并覆盖演示入口流程。
+
+`tests/senior.mjs` 与 `tests/meal-deck.mjs` 不启动后端，而是对最新构建的页面做 320 / 390 / 1280 宽度的交互与无溢出验收；`tests/senior_flow.py` 直接复制演示库到临时目录，不修改原库。`tests/senior_live.py` 与 `tests/senior_live.mjs` 可进一步用临时演示库启动服务验证在线流程：例如 `python -B tests/senior_live.py data\kangning.sqlite3 node`，运行前需确保 `dist` 是最新构建。
 
 账号端新增的 `tests/meal-flow.mjs` 同样使用独立测试库（默认 `http://127.0.0.1:8197`）和本地账号清单，清单需要包含 `养老院用户`、`康宁颐养院`、`陈营养师` 三类标签；它覆盖健康补充审核、推荐理由、订餐与履约、整餐营养分析、实际饮食记录以及「全部功能」搜索和「只看推荐」界面。运行前需要已补齐未来菜单的演示数据。
 
@@ -431,6 +458,7 @@ Food.com 数据不随仓库分发；只需准备 `RAW_interactions.csv`、`RAW_r
 - **v2.0.0**：默认账号入口与居家/院内膳食协同；家人协助与按项授权、送餐/社区助餐与取餐码、机构与营养师注册审核、管理端。设计与验证见 [docs/user-v2.0-plan.md](docs/user-v2.0-plan.md) 与 [docs/audit.md](docs/audit.md)。
 - **v1.3.0 / v1.2.0 / v1.1.0**：官方健康内容受控导入、DeepSeek AI 助手与私密关怀留言、健康知识/菜谱库/内容治理。
 - **2026-12-15**：居家首页增加「简洁首页」切换、院内推荐自动定位下一可订日、推荐理由与「只看推荐」筛选；「全部功能」支持分组搜索；营养师端增加整餐营养分析与每日目标对照；新增 `demo_week` 演示数据刷新脚本和 `meal-flow.mjs` 端到端验收；README 补充各角色主要功能截图。
+- **2026-12-16**：新增首次进入的标准 / 长辈模式选择与长辈模式（一餐一屏大图选餐、图片换菜、换一份、语音听读与语音换菜、一步步选菜、问膳知快捷操作与快捷记录）；「全部功能」支持置顶与语音查找；家人授权增加日常关注 / 辅助管理 / 代为选餐三级和协助记录，并可在确认申请时选择权限；订餐与计划增加预期版本并发校验，特殊餐或暂停供餐订单不可直接退餐，快速记录支持「没有吃」并在营养分析中排除；新增 `senior_flow.py`、`senior.mjs`、`meal-deck.mjs` 等验收脚本，README 补充相关截图。
 - 基线版本存在实验模型覆盖不足、测试临时目录权限失败、长者端缺少搜索三档/视频/配额、护理与配餐协同流程缺失等问题。本版本已补齐上述能力；详细变更和验证结果见 `docs/audit.md`。
 
 ## 许可证与致谢
