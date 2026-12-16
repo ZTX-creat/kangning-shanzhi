@@ -3,7 +3,12 @@ from sqlalchemy import select
 from ..dining_models import DiningBinding, DiningPreference, DiningInstitution, DiningOffer, DiningOrder, FamilyLink, HealthSubmission
 from ..models import MenuStatus
 
-def ensure_person(db, user, elder_id):
+def scope(db, uid, pid):
+    from ..dining_models import FamilyScope
+    row = db.get(FamilyScope, (uid, pid))
+    return row.level if row else 'order'
+
+def ensure_person(db, user, elder_id, access='view'):
     if user.elder and user.elder.id == elder_id:
         return
     if {r.code for r in user.roles} & {'nurse', 'admin'}:
@@ -13,6 +18,9 @@ def ensure_person(db, user, elder_id):
         ensure_scope(db,user,elder_id)
         return
     if 'family' in {r.code for r in user.roles} and db.get(FamilyLink, (user.id, elder_id)):
+        levels = ['view', 'manage', 'order']
+        if levels.index(scope(db,user.id,elder_id)) < levels.index(access):
+            raise HTTPException(403, '当前家属授权范围不足，请由本人调整')
         return
     raise HTTPException(403, '只能操作本人或已授权绑定的长者')
 

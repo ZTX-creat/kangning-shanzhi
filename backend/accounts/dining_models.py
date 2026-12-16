@@ -47,6 +47,17 @@ class FamilyLink(Base, TS):
     user_id: Mapped[int] = mapped_column(ForeignKey('app_user.id'), primary_key=True)
     elder_id: Mapped[int] = mapped_column(ForeignKey('elderly_profile.id'), primary_key=True)
 
+class FamilyScope(Base, TS):
+    __tablename__ = 'family_scope'
+    user_id: Mapped[int] = mapped_column(ForeignKey('app_user.id'), primary_key=True)
+    elder_id: Mapped[int] = mapped_column(ForeignKey('elderly_profile.id'), primary_key=True)
+    level: Mapped[str] = mapped_column(String(12))
+
+class DisplayPreference(Base, TS):
+    __tablename__ = 'display_preference'
+    elder_id: Mapped[int] = mapped_column(ForeignKey('elderly_profile.id'), primary_key=True)
+    mode: Mapped[str] = mapped_column(String(12))
+
 class HealthSubmission(Base, TS):
     __tablename__ = 'health_submission'
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -16,6 +16,7 @@ const props = defineProps<{
   state?: State
   account?: {history:typeof getAssistantHistory; send:typeof sendAssistant; clear:typeof clearAssistant}
   inlineOnly?: boolean
+  command?: (text:string)=>boolean
   ctx: Context
   notify: (text: string) => void
   speak: (text: string) => void
@@ -34,12 +35,19 @@ const mode = ref('')
 const scroller = ref<HTMLElement | null>(null)
 let stopVoice: (() => void) | undefined
 
+const moreQuestions = ref(false)
+const actions = [
+  { label: '今天吃什么', text: '我今天吃什么' },
+  { label: '帮我订午饭', text: '帮我订午饭' },
+  { label: '吃了一半', text: '今天吃了一半' },
+  { label: '怎么操作', text: '这个怎么操作' },
+]
 const quickPrompts = [
   '明天有什么适合我的菜？',
   '我对鱼过敏，能吃清蒸鱼吗？',
   '想补钙吃什么？',
   '为什么这道菜被排除了？',
-]
+].map(text => ({label: text, text}))
 const canUse = computed(() => props.ctx.role !== 'kitchen')
 
 async function scrollBottom() {
@@ -73,6 +81,7 @@ onMounted(() => {
 })
 
 async function openPanel() {
+  moreQuestions.value = false
   open.value = true
   await loadHistory()
 }
@@ -83,6 +92,7 @@ async function send(text = input.value) {
   const content = text.trim()
   if (!content || loading.value || historyLoading.value) return
   input.value = ''
+  if(props.command?.(content)){open.value=false;return}
   messages.value.push({ sender: 'user', content, created_at: new Date().toISOString() })
   loading.value = true
   await scrollBottom()
@@ -117,6 +127,7 @@ async function clearChat() {
 }
 
 function useQuick(text: string) {
+  moreQuestions.value = false
   input.value = text
   send(text)
 }
@@ -128,7 +139,7 @@ function toggleMic() {
     return
   }
   stopVoice = voiceInput(
-    text => { input.value = text },
+    text => { if(props.command?.(text)){open.value=false;input.value=''}else input.value = text },
     message => props.notify(message),
     () => { listening.value = false },
   )
@@ -192,11 +203,11 @@ watch(() => [props.ctx.resident, props.ctx.role], () => {
       <span>问膳知</span>
     </button>
 
-    <section v-else-if="open" class="assistant-panel" role="dialog" aria-modal="true" aria-label="问膳知 AI 助手">
+    <section v-else-if="open" class="assistant-panel" :class="{ 'with-actions': command }" role="dialog" aria-modal="true" aria-label="问膳知 AI 助手">
       <header class="assistant-head">
         <div class="assistant-title">
           <span class="assistant-avatar"><Bot :size="21" /></span>
-          <div><b>问膳知{{inlineOnly?' · 居家':''}}</b><small>{{ configured ? 'DeepSeek · 饮食与健康知识' : '演示模式 · 本地检索' }}</small></div>
+          <div><b>问膳知{{inlineOnly&&!command?' · 居家':''}}</b><small>{{ configured ? (command ? 'DeepSeek' : 'DeepSeek · 饮食与健康知识') : '演示模式 · 本地检索' }}</small></div>
         </div>
         <div class="assistant-head-actions">
           <button class="icon-btn" aria-label="清空对话" title="清空对话" @click="clearChat"><Trash2 :size="16" /></button>
@@ -208,7 +219,7 @@ watch(() => [props.ctx.resident, props.ctx.role], () => {
         <div v-if="historyLoading" class="assistant-loading"><LoaderCircle class="spin" :size="18" />正在读取对话…</div>
         <div v-else-if="!messages.length" class="assistant-welcome">
           <Sparkles :size="24" />
-          <b>可以问我明天吃什么、某道菜能不能吃，或查一篇健康知识。</b>
+          <b>{{ command ? '今天想吃什么？' : '可以问我明天吃什么、某道菜能不能吃，或查一篇健康知识。' }}</b>
           <p>我不会替您下单、改医嘱或提供用药建议；安全规则由系统判定。</p>
         </div>
         <article v-for="(item, index) in messages" :key="item.id || index" class="assistant-message"
@@ -219,7 +230,7 @@ watch(() => [props.ctx.resident, props.ctx.role], () => {
             <div v-if="item.sender === 'assistant' && item.citations?.length" class="assistant-citations">
               <button v-for="cite in item.citations.slice(0, 6)" :key="cite.cite" class="assistant-cite"
                 @click="citationAction(cite)">
-                <span>{{ cite.cite }}</span>{{ cite.title }}<ChevronRight :size="12" />
+                <span>{{ command ? (cite.kind === 'video' ? '视频' : cite.kind === 'article' ? '文章' : '菜品') : cite.cite }}</span>{{ cite.title }}<ChevronRight :size="16" />
               </button>
             </div>
             <div v-if="item.sender === 'assistant'" class="assistant-message-meta">
@@ -236,16 +247,19 @@ watch(() => [props.ctx.resident, props.ctx.role], () => {
         <div v-if="loading" class="assistant-loading"><LoaderCircle class="spin" :size="18" />正在查菜单和安全规则…</div>
       </div>
 
-      <div class="assistant-quick">
-        <button v-for="prompt in quickPrompts" :key="prompt" :disabled="loading || historyLoading" @click="useQuick(prompt)">{{ prompt }}</button>
+      <div :key="String(moreQuestions)" class="assistant-quick" :class="{ questions: moreQuestions }">
+        <button v-for="prompt in command && !moreQuestions ? actions : quickPrompts" :key="prompt.text" :disabled="loading || historyLoading" @click="useQuick(prompt.text)">{{ prompt.label }}</button>
       </div>
+      <button v-if="command" class="quick-switch" @click="moreQuestions = !moreQuestions">
+        {{ moreQuestions ? '返回常用操作' : '更多问题' }}<ChevronRight :size="20" :style="{transform: moreQuestions ? 'rotate(180deg)' : undefined}" />
+      </button>
 
       <div class="assistant-compose">
         <button class="assistant-mic" :class="{ active: listening }" :aria-pressed="listening"
           :aria-label="listening ? '停止语音输入' : '语音输入'" @click="toggleMic">
           <MicOff v-if="listening" :size="17" /><Mic v-else :size="17" />
         </button>
-        <textarea v-model="input" rows="1" maxlength="600" placeholder="问：明天有什么适合我的菜？"
+        <textarea v-model="input" rows="1" maxlength="600" :placeholder="command ? '输入问题' : '问：明天有什么适合我的菜？'"
           aria-label="输入问题" @keydown.enter.exact.prevent="send()" />
         <button class="assistant-send" :disabled="loading || historyLoading || !input.trim()" aria-label="发送问题" @click="send()">
           <LoaderCircle v-if="loading" class="spin" :size="17" /><Send v-else :size="17" />
@@ -301,7 +315,31 @@ watch(() => [props.ctx.resident, props.ctx.role], () => {
 .tiny-icon { width: 22px; height: 22px; padding: 0; }
 .assistant-loading { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; padding: 4px; }
 .assistant-quick { display: flex; gap: 5px; padding: 7px 12px 0; overflow-x: auto; background: var(--surface); }
-.assistant-quick button { white-space: nowrap; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); border-radius: 99px; padding: 5px 8px; font-size: 10.5px; }
+.assistant-quick button { flex: none; white-space: nowrap; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); border-radius: 99px; padding: 5px 8px; font-size: 10.5px; }
+.with-actions .assistant-quick {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
+  padding:10px 10px 0; max-height:36dvh; overflow:auto; flex:none;
+}
+.with-actions .assistant-quick.questions {grid-template-columns:minmax(0,1fr)}
+.with-actions .assistant-quick button {
+  white-space:normal; overflow-wrap:anywhere; line-height:1.35; min-height:50px;
+  border-radius:8px; background:var(--green-soft); color:var(--green-deep); padding:7px 3px;
+}
+.quick-switch {display:flex; align-items:center; justify-content:center; gap:4px; border:0; background:var(--surface); color:var(--green-deep)}
+.with-actions .assistant-cite {overflow-wrap:anywhere; line-height:1.35; gap:7px}
+.with-actions .assistant-cite :is(span,svg) {flex:none}
+.with-actions .assistant-bubble {max-width:100%}
+.with-actions :is(.assistant-bubble p,.assistant-welcome,.assistant-welcome b,.assistant-title b,.assistant-compose textarea) {font-size:inherit}
+.with-actions .assistant-title small {font-size:15px}
+.with-actions .assistant-compose textarea {min-height:48px; line-height:1.3; padding:7px}
+.with-actions :is(.assistant-welcome p,.assistant-loading) {font-size:17px}
+.with-actions .assistant-disclaimer {font-size:14px}
+.with-actions .assistant-messages > * {flex:none}
+@media (max-height:520px) {
+  .with-actions .assistant-quick {max-height:20dvh}
+  .with-actions .assistant-head {padding-block:2px}
+  .with-actions .assistant-disclaimer {max-height:42px; overflow:auto; flex:none}
+}
 .assistant-quick button:hover { color: var(--green-deep); border-color: var(--green); }
 .assistant-compose { display: flex; align-items: flex-end; gap: 5px; padding: 8px 12px; background: var(--surface); border-top: 1px solid var(--line); }
 .assistant-compose textarea { flex: 1; min-height: 38px; max-height: 100px; resize: none; border: 1px solid var(--line); border-radius: 11px; padding: 9px 10px; font: inherit; font-size: 12.5px; outline: none; background: #fff; }

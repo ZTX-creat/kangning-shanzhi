@@ -22,7 +22,7 @@ export function speak(
   const id = speechId
   const utterance = new SpeechSynthesisUtterance(text)
   utterance.lang = 'zh-CN'
-  utterance.rate = options.rate ?? 0.9
+  utterance.rate = options.rate ?? (Number(localStorage.getItem('senior-speed')) || 0.9)
   utterance.pitch = 1
   utterance.onend = () => { if (speechId === id) options.onEnd?.() }
   utterance.onerror = () => {

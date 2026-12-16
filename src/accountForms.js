@@ -160,10 +160,36 @@ async function familyCenter(){
  const family=S.user.roles?.includes('family'),rows=await req('/family/connections');
  diningLayout(`${titleBlock('FAMILY CARE','关联家人','只有获得授权的家属可以查看和协助饮食服务。')}<section class="panel"><h2>${family?'已关联家人':'已授权家属'}</h2>${rows.map(r=>`<article class="dining-history"><div class="panel-title"><h3>${esc(family?r.name:r.family_name)}</h3>${pill(r.status)}</div><p>关系：${esc(r.relationship)}</p><p>所属机构：${esc(r.institution)}</p><p>可协助饮食安排、记录及健康信息补充。</p>${family?`<button class="care-btn" data-family-switch="${r.profile_id}">为这位家人提供协助</button>`:''} <button class="care-btn secondary" data-family-revoke="${r.family_id}:${r.profile_id}">解除授权</button></article>`).join('')||'<p>暂无已关联家人。申请经本人同意后才可访问其信息。</p>'}</section>${family?'<section class="panel"><h2>申请关联家人</h2><p>填写家人在本系统的用户账号；申请会发送到对方右上角的消息中，由本人确认。</p><form id="familyInviteForm"><label>家人账号<input id="familyTarget" required maxlength="64" placeholder="填写本人使用的账号"></label><label>您与家人的关系<select id="familyRelation"><option>子女</option><option>配偶</option><option>兄弟姐妹</option><option>其他亲属</option></select></label><p>同意后将开放上述饮食服务权限，本人可随时解除授权。</p><button class="care-btn">发送授权申请</button></form></section>':''}<section class="panel"><a href="#/messages">查看消息与授权申请 →</a></section>`,'family');
  if($('#familyInviteForm'))$('#familyInviteForm').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{await req('/family/invitations',{method:'POST',body:JSON.stringify({username:$('#familyTarget').value.trim(),relationship:$('#familyRelation').value})});toast('申请已发送，请等待家人确认');location.hash='#/messages'}catch(e){toast(e.message,true)}finally{b.disabled=false}};
+ document.querySelectorAll('[data-family-revoke]').forEach((b,i)=>{
+   b.closest('article').querySelector('p:last-of-type').textContent=({view:'日常关注 · 可查看饮食和档案',manage:'辅助管理 · 可安排计划、记录饮食和补充档案',order:'代为选餐 · 可辅助管理及订餐、修改和退餐'})[rows[i].level]||'已授权'
+ })
  document.querySelectorAll('[data-family-switch]').forEach(b=>b.onclick=()=>{DINING.elder=Number(b.dataset.familySwitch);location.hash='#/home'});
  document.querySelectorAll('[data-family-revoke]').forEach(b=>b.onclick=async()=>{if(!confirm('解除后，家属将不能继续访问该家人的信息。确定解除？'))return;try{await req('/family/connections/'+b.dataset.familyRevoke.replace(':','/'),{method:'DELETE'});toast('授权已解除');await diningRoute()}catch(e){toast(e.message,true)}});
 }
-async function familyMessages(){const rows=await req('/family/messages');diningLayout(`${titleBlock('MESSAGES','消息与授权','请核对申请人的身份和关系，再决定是否开放您的饮食信息。')}<section class="panel">${rows.map(r=>`<article class="dining-history"><div class="panel-title"><h2>${r.can_decide?'家属授权申请':'家人关联消息'}</h2>${pill({pending:'待本人确认',configured:'已关联',approved:'已同意',rejected:'已拒绝',revoked:'已解除'}[r.status]||r.status)}</div><p>${esc(r.family_name)} 申请以“${esc(r.relationship)}”身份关联 ${esc(r.name)}。</p><p class="muted">${esc(r.created_at.replace('T',' ').slice(0,16))}</p>${r.can_decide?`<p>同意后，对方可查看您的饮食档案与餐食安排、协助计划和选餐、记录饮食，并提交过敏与禁忌补充。健康补充仍需专业人员核实。您可在“我的 → 家属授权”中解除。</p><button class="care-btn" data-family-decide="${r.id}" data-agree="true">同意授权</button> <button class="care-btn secondary" data-family-decide="${r.id}" data-agree="false">拒绝申请</button>`:''}</article>`).join('')||'<h2>暂无授权消息</h2><p>收到家属关联申请后会在这里显示。</p>'}</section><a href="#/family" class="care-btn secondary">查看关联与授权</a>`,'messages');document.querySelectorAll('[data-family-decide]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await req('/family/invitations/'+b.dataset.familyDecide,{method:'PUT',body:JSON.stringify({approve:b.dataset.agree==='true'})});toast(b.dataset.agree==='true'?'已同意授权':'已拒绝申请');await familyMessages()}catch(e){toast(e.message,true)}finally{b.disabled=false}})}
+async function familyMessages(){
+  const rows=await req('/family/messages')
+  const messages=rows.map(r=>`<article class="dining-history">
+    <div class="panel-title"><h2>${r.can_decide?'家属授权申请':'家人关联消息'}</h2>${pill({pending:'待本人确认',configured:'已关联',approved:'已同意',rejected:'已拒绝',revoked:'已解除'}[r.status]||r.status)}</div>
+    <p>${esc(r.family_name)} 申请以“${esc(r.relationship)}”身份关联 ${esc(r.name)}。</p>
+    <p class="muted">${esc(r.created_at.replace('T',' ').slice(0,16))}</p>
+    ${r.can_decide?`<p>日常关注可查看档案和饮食。辅助管理还可安排计划、记录饮食、申请机构绑定、设置模式和补充禁忌。代为选餐还可设置助餐、订餐、改餐及退餐。</p>
+      <label>允许家人做什么<select><option value="view">日常关注</option><option value="manage">辅助管理</option><option value="order">代为选餐</option></select></label>
+      <button class="care-btn" data-family-decide="${r.id}" data-agree="true">同意授权</button>
+      <button class="care-btn secondary" data-family-decide="${r.id}" data-agree="false">拒绝申请</button>`:''}
+    </article>`).join('')
+  diningLayout(`${titleBlock('MESSAGES','消息与授权','请核对申请人的身份和关系。')}<section class="panel">${messages||'<h2>暂无授权消息</h2>'}</section><a href="#/family" class="care-btn secondary">查看关联与授权</a>`,'messages')
+  document.querySelectorAll('[data-family-decide]').forEach(b=>b.onclick=async()=>{
+    const select=b.closest('article').querySelector('select')
+    const approve=b.dataset.agree==='true'
+    if(approve&&!confirm('确认授权该家人进行'+select.selectedOptions[0].text+'？'))return
+    b.disabled=true
+    try{
+      await req('/family/invitations/'+b.dataset.familyDecide,{method:'PUT',body:JSON.stringify({approve,level:select.value})})
+      toast(approve?'已同意授权':'已拒绝申请')
+      await diningRoute()
+    }catch(e){toast(e.message,true)}finally{b.disabled=false}
+  })
+}
 
 async function familyMy(){diningLayout(`${titleBlock('MY FAMILY CARE','我的','查看关联家人和个人设置。')}<section class="profile-banner"><span class="profile-avatar">${esc(S.user.real_name.slice(-1))}</span><div><h2>${esc(S.user.real_name)}</h2><p>家属账号 · 仅访问已获授权的家人</p></div></section><section class="panel"><h2>使用设置</h2><p>右上角可切换大字模式。</p><button class="care-btn secondary" id="familyLogout">退出登录</button></section>`,'me');$('#familyLogout').onclick=()=>{logout();DINING.elder=null;diningRoute()}}
 
@@ -226,11 +252,12 @@ async function overview(s){
   const id=s.id,day=s.day
   PERSONAL.day=DINING.date=day
   PERSONAL.meal=s.askMeal
+  s.serviceHome=s.page==='home'&&s.senior&&!s.bound&&DINING.context.active&&localStorage.getItem('cook:'+id)!=='yes'
   const [plans,orders,records,ideas,intake]=await Promise.all([
     req(`/personal/plans/${id}?plan_date=${day}`),
     req(`/dining/orders/${id}?menu_date=${day}`),
     req(`/personal/records/${id}?record_date=${day}`),
-    s.bound||s.page==='menu'?req(`/dining/menus/${id}?menu_date=${day}`):
+    s.bound||s.page==='menu'||s.serviceHome?req(`/dining/menus/${id}?menu_date=${day}`):
       req(`/personal/recommendations/${id}?plan_date=${day}&meal_type=${s.askMeal}`),
     day<=s.today&&!['menu','recipes'].includes(s.page)?req(`/personal/intake/${id}?day=${day}`):null
   ])
@@ -239,7 +266,7 @@ async function overview(s){
   const available=m=>m.open&&m.items.length
   let suggestion=ideas.meals?ideas.meals.find(m=>available(m)&&m.meal_type===s.askMeal)||ideas.meals.find(available):ideas
   s.featureDay=day
-  if(s.page==='home'&&s.bound&&!suggestion&&!ideas.message&&ideas.context.active){
+  if(s.page==='home'&&!s.senior&&s.bound&&!suggestion&&!ideas.message&&ideas.context.active){
     const next=new Date(day+'T12:00:00')
     for(let i=1;i<=7;i++){
       next.setDate(next.getDate()+1)
@@ -265,6 +292,29 @@ async function overview(s){
       ordered:order,planned:plans.find(x=>x.meal_type===key),actual:records.find(x=>x.meal_type===key),
       plan:names(plans.find(x=>x.meal_type===key)),record:names(records.find(x=>x.meal_type===key))}
   })
+  if(s.senior&&s.page==='home'&&!s.warning){
+    const served=s.bound||s.serviceHome
+    if(s.rows.every(r=>r.order||r.plan||r.actual)||served&&!s.menus.some(available)){
+      try{
+        const tomorrow=dateKey(1)
+        const [orders,plans,menu]=await Promise.all([
+          req(`/dining/orders/${id}?menu_date=${tomorrow}`),
+          req(`/personal/plans/${id}?plan_date=${tomorrow}`),
+          served?req(`/dining/menus/${id}?menu_date=${tomorrow}`):null
+        ])
+        const arranged=s.meals.map(([key,label])=>{
+          const order=orders.find(o=>o.meal_type===key&&o.status!=='cancelled')
+          const plan=plans.find(p=>p.meal_type===key)
+          return {key,label,text:order?'已订 '+names(order):plan?'已计划 '+names(plan):''}
+        })
+        const pending=arranged.find(r=>!r.text&&(!served||menu.meals.some(m=>m.meal_type===r.key&&available(m))))
+        const pick=pending&&(served?menu.meals.find(m=>m.meal_type===pending.key):
+          await req(`/personal/recommendations/${id}?plan_date=${tomorrow}&meal_type=${pending.key}`))
+        s.tomorrow={arranged:arranged.filter(r=>r.text),key:pending?.key,label:pending?.label,
+          suggestion:pick?.items?.[0]?.name}
+      }catch{/* Tomorrow's preview must not block today's orders. */}
+    }
+  }
 }
 async function diningRoute(){
   const asking=location.hash==='#/ask'
@@ -308,6 +358,10 @@ async function diningRoute(){
       return
     }
     s.today=dateKey()
+    s.senior=!family&&person?.display==='senior'
+    s.owner=S.user.id||S.user.username||name
+    s.manual=scene==='manual'
+    if(s.manual)scene=''
     if(page!=='home'){
       s.day=page==='menu'?DINING.date:page==='calendar'?calendarDay:PERSONAL.day
       s.askDay=s.day
@@ -322,6 +376,24 @@ async function diningRoute(){
     update(s)
     if(asking)openAssistant()
     if(Object.hasOwn(pages,page))await pages[page]()
+    if(page==='orders'&&s.bound){
+      const orders=await req(`/dining/orders/${s.id}?menu_date=${s.day}`)
+      const special=orders.filter(o=>o.care_meal&&o.status!=='cancelled')
+      const note=document.createElement('section')
+      note.className='panel'
+      note.innerHTML='<h2>护理安排与特殊配餐</h2>'+(special.map(o=>`<p>${MEAL_CN[o.meal_type]} · ${esc(o.care_meal)} · ${o.hold?'已暂停':o.special?'特殊餐':'护理协助'}</p>`).join('')||'<p>当天暂无护理配餐安排</p>')
+      $app.prepend(note)
+      for(const order of special)if(order.hold||order.special)$(`[data-cancel="${order.id}"]`)?.remove()
+    }
+    if(page==='health'&&$('#healthForm'))$('#healthForm').addEventListener('submit',event=>{
+      if(!confirm('确认将过敏和禁忌信息提交给专业人员核实？')){
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      }
+    },true)
+    if(page==='service'&&$('#serviceForm'))$('#serviceForm').addEventListener('submit',()=>{
+      localStorage.setItem('cook:'+s.id,'no')
+    },true)
     if(page==='service'&&scene&&version===run&&$('#serviceMode')){
       const institution=$('#serviceInstitution')
       for(const option of Array.from(institution.options)){
@@ -336,12 +408,16 @@ async function diningRoute(){
       scene=''
     }
   }catch(e){
-    if(version===run)update({name,people:[],page,failure:e.message})
+    if(version===run){
+      if(current?.senior&&current.page===page&&current.id===DINING.elder&&e instanceof TypeError){
+        toast('网络连接中断，保留当前页面，请联网后刷新',true)
+      }else update({name,people:[],page,failure:e.message})
+    }
   }
 }
 window.addEventListener('hashchange',diningRoute)
 const refreshProgress=()=>{
-  if(!document.hidden&&!$('#careModal')&&!$('.assistant-panel')&&!$('dialog[open]')&&['home','orders'].includes(current?.page)
+  if(!document.hidden&&!$('#careModal')&&!$('.assistant-panel')&&!$('dialog[open]')&&!$('[data-editing=true]')&&['home','orders'].includes(current?.page)
     &&(location.hash.slice(2)||'home')===current.page)diningRoute()
 }
 window.addEventListener('focus',refreshProgress)

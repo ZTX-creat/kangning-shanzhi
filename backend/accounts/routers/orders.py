@@ -34,11 +34,13 @@ class OrderIn(BaseModel):
     meal_type: MealType
     dish_ids: list[int] = Field(min_length=1, max_length=MAX_DISHES_PER_MEAL)
     remark: str | None = Field(None, max_length=200)
+    expected_revision: str | None = Field(None, max_length=50)
 
 
 def _order_dict(o: MealOrder) -> dict:
     return {
         "id": o.id,
+        "revision": o.submitted_at.isoformat() if o.submitted_at else str(o.id),
         "elder_id": o.elder_id,
         "menu_date": o.menu_date.isoformat(),
         "meal_type": o.meal_type.value,
@@ -71,6 +73,11 @@ def _submit_core(db: Session, elder: ElderlyProfile, body: OrderIn,
     from ..dining_models import DiningOrder
     previous = db.scalar(select(MealOrder).where(MealOrder.elder_id == elder.id, MealOrder.menu_date == body.menu_date, MealOrder.meal_type == body.meal_type))
     fulfilled = db.get(DiningOrder, previous.id) if previous else None
+    if body.expected_revision is not None:
+        revision = '' if not previous or previous.status == OrderStatus.cancelled else (
+            previous.submitted_at.isoformat() if previous.submitted_at else str(previous.id))
+        if body.expected_revision != revision:
+            raise HTTPException(409, "这餐已被修改，请刷新首页，核对最新安排后再操作")
     if previous and previous.status != OrderStatus.cancelled:
         existing = db.get(care.CareMeal, previous.id)
         if existing and (existing.hold or (existing.details["special"] and not nursing)):
@@ -236,6 +243,9 @@ def cancel(order_id: int, db: Session = Depends(get_db),
         raise HTTPException(404, "订单不存在")
     if user.elder is None or o.elder_id != user.elder.id:
         raise HTTPException(403, "只能取消自己的订单")
+    sheet = db.get(care.CareMeal, o.id)
+    if sheet and (sheet.hold or sheet.details.get("special")):
+        raise HTTPException(409, "特殊餐或暂停供餐请联系护理人员调整")
     menu = _load_menu(db, o.menu_date, o.meal_type)
     from ..dining_models import DiningOrder
     from ..services.supplier import effective_menu

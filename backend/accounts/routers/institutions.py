@@ -64,7 +64,7 @@ class RequestIn(BaseModel):
 
 @router.post('/binding-requests/{profile_id}')
 def request_binding(profile_id:int,body:RequestIn,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
-    ensure_person(db,user,profile_id)
+    ensure_person(db,user,profile_id,'manage')
     if not db.get(ElderlyProfile,profile_id):raise HTTPException(404,'用户档案不存在')
     inst=db.get(DiningInstitution,body.institution_id)
     if not inst or not entry(db,inst)['binding_open']:raise HTTPException(400,'该机构未登记、未开放养老院绑定或已停止服务')
@@ -85,7 +85,7 @@ def history(profile_id:int,db:Session=Depends(get_db),user:User=Depends(get_curr
 
 @router.delete('/binding-requests/{profile_id}/{request_id}')
 def cancel(profile_id:int,request_id:int,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
-    ensure_person(db,user,profile_id);r=db.get(InstitutionBindingRequest,request_id)
+    ensure_person(db,user,profile_id,'manage');r=db.get(InstitutionBindingRequest,request_id)
     if not r or r.profile_id!=profile_id:raise HTTPException(404,'申请不存在')
     if r.status!='pending':raise HTTPException(409,'申请已处理，不能撤销')
     r.status='cancelled';audit(db,user,'institution.binding.cancel',r.id,{});db.commit();return {'ok':True}

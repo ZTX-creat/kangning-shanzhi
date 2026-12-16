@@ -51,6 +51,7 @@ def recommendations(profile_id:int,meal_type:Meal='lunch',plan_date:dt.date|None
             'constraints':constraints.summary(),'message':'先核对过敏与饮食限制，再结合历史偏好、营养与菜品搭配排序。'}
 
 class PlanIn(BaseModel):
+    expected_revision:str|None=Field(None,max_length=50)
     plan_date:dt.date
     meal_type:Meal
     dish_ids:list[int]=Field(min_length=1,max_length=5)
@@ -63,7 +64,7 @@ def plan_dict(db,row):
         if d:
             ok,reasons=check_dish(c,d)
             dishes.append(dict(dish_dict(d),eligible=ok and d.status=='active' and not unknown_risk(db,row.profile_id),warnings=reasons))
-    return {'id':row.id,'plan_date':row.plan_date.isoformat(),'meal_type':row.meal_type,'items':dishes}
+    return {'id':row.id,'revision':row.updated_at.isoformat(),'plan_date':row.plan_date.isoformat(),'meal_type':row.meal_type,'items':dishes}
 
 @router.get('/plans/{profile_id}')
 def plans(profile_id:int,plan_date:dt.date,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
@@ -73,7 +74,9 @@ def plans(profile_id:int,plan_date:dt.date,db:Session=Depends(get_db),user:User=
 
 @router.put('/plans/{profile_id}')
 def save_plan(profile_id:int,body:PlanIn,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
-    person(db,user,profile_id)
+    from ..services.care import lock
+    lock(db)
+    ensure_person(db,user,profile_id,'manage')
     if body.plan_date<dt.date.today():raise HTTPException(400,'不能修改过去日期的膳食计划')
     if db.get(DiningBinding,profile_id):raise HTTPException(409,'已绑定养老院，请通过院内选餐安排机构餐食')
     if unknown_risk(db,profile_id):raise HTTPException(409,'请先处理待核实的健康补充说明')
@@ -89,6 +92,8 @@ def save_plan(profile_id:int,body:PlanIn,db:Session=Depends(get_db),user:User=De
     errors=check_combo(chosen,body.meal_type)
     if errors:raise HTTPException(400,'；'.join(errors))
     row=db.scalar(select(PersonalMealPlan).where(PersonalMealPlan.profile_id==profile_id,PersonalMealPlan.plan_date==body.plan_date,PersonalMealPlan.meal_type==body.meal_type))
+    if body.expected_revision is not None and body.expected_revision!=(row.updated_at.isoformat() if row else ''):
+        raise HTTPException(409,'计划已被修改，请刷新首页，核对后再操作')
     if not row:row=PersonalMealPlan(profile_id=profile_id,plan_date=body.plan_date,meal_type=body.meal_type);db.add(row)
     row.dish_ids=list(dict.fromkeys(body.dish_ids));row.updated_by=user.id
     audit(db,user,'personal.plan',profile_id,{'date':str(body.plan_date),'meal':body.meal_type,'dish_ids':row.dish_ids});db.commit();db.refresh(row)
@@ -96,7 +101,7 @@ def save_plan(profile_id:int,body:PlanIn,db:Session=Depends(get_db),user:User=De
 
 @router.delete('/plans/{profile_id}/{plan_id}')
 def delete_plan(profile_id:int,plan_id:int,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
-    person(db,user,profile_id);row=db.get(PersonalMealPlan,plan_id)
+    ensure_person(db,user,profile_id,'manage');row=db.get(PersonalMealPlan,plan_id)
     if not row or row.profile_id!=profile_id:raise HTTPException(404,'计划不存在')
     if row.plan_date<dt.date.today():raise HTTPException(409,'历史计划不可删除')
     db.delete(row);audit(db,user,'personal.plan.delete',plan_id,{});db.commit();return {'ok':True}
@@ -104,7 +109,7 @@ def delete_plan(profile_id:int,plan_id:int,db:Session=Depends(get_db),user:User=
 class FoodItem(BaseModel):
     name:str=Field(min_length=1,max_length=80)
     dish_id:int|None=None
-    servings:float=Field(default=1,gt=0,le=10)
+    servings:float=Field(default=1,ge=0,le=10)
 
 
 @router.get("/intake/{profile_id}")
@@ -118,6 +123,7 @@ def intake(profile_id:int, day:dt.date, db:Session=Depends(get_db), user:User=De
     for record in db.scalars(select(PersonalFoodRecord).where(
             PersonalFoodRecord.profile_id==profile_id, PersonalFoodRecord.record_date==day)):
         for item in record.items:
+            if item['servings']==0:continue
             n = db.get(DishNutrition,item["dish_id"]) if item.get("dish_id") else None
             if not n or any(getattr(n,field) is None for field in fields):
                 missing.append(item["name"])
@@ -141,7 +147,7 @@ def records(profile_id:int,record_date:dt.date,db:Session=Depends(get_db),user:U
 
 @router.put('/records/{profile_id}')
 def save_record(profile_id:int,body:RecordIn,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
-    person(db,user,profile_id)
+    ensure_person(db,user,profile_id,'manage')
     if body.record_date>dt.date.today():raise HTTPException(400,'不能记录未来的实际饮食')
     row=db.scalar(select(PersonalFoodRecord).where(PersonalFoodRecord.profile_id==profile_id,PersonalFoodRecord.record_date==body.record_date,PersonalFoodRecord.meal_type==body.meal_type))
     if not row:row=PersonalFoodRecord(profile_id=profile_id,record_date=body.record_date,meal_type=body.meal_type);db.add(row)

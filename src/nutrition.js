@@ -41,7 +41,7 @@ function report(r){
     const body=Object.entries(mealNames).map(([key,meal])=>{
       const x=group.find(row=>row.meal===key)
       if(!x)return ''
-      return `<tr><td><b>${meal}</b><br>${x.foods.map(i=>`${E(i.name)} × ${i.qty}`).join('、')}
+      return `<tr><td><b>${meal}${x.estimated?' · 快速估算':''}</b><br>${x.foods.map(i=>`${E(i.name)} × ${i.qty}`).join('、')}
         ${x.warnings.map(w=>`<p class="supplier-error">需复核 · ${E(w)}</p>`).join('')}</td>${cells(keys.map(k=>x.totals[k]))}</tr>`
     }).join('')
     return `<h3>${label} · ${group.length} 餐</h3><div style="overflow:auto"><table style="min-width:710px;width:100%;text-align:left">

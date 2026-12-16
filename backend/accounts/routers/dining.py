@@ -122,7 +122,21 @@ def people(db:Session=Depends(get_db),user:User=Depends(get_current_user)):
         ids |= allowed_profile_ids(db,user.id)
     if not roles & {'admin','nurse'}:
         elders=[e for e in elders if e.id in ids or (user.elder and e.id==user.elder.id)]
-    return [{'id':e.id,'name':e.user.real_name,'context':context(db,e.id)} for e in elders]
+    from ..dining_models import DisplayPreference
+    from ..services.dining import scope
+    from ..supplier_models import SupplierAccount
+    out=[]
+    for e in elders:
+        ctx=context(db,e.id)
+        provider=db.scalar(select(SupplierAccount).filter_by(institution_id=ctx['institution_id'],status='approved')) if ctx['institution_id'] else None
+        pref=db.get(DisplayPreference,e.id)
+        pending=db.scalar(select(HealthSubmission.id).filter_by(elder_id=e.id,status='pending'))
+        targets={k:getattr(e.health,'target_'+k,None) for k in ('energy_kcal','protein_g','sodium_mg')}
+        out.append(dict(id=e.id,name=e.user.real_name,context=ctx,targets=targets,
+                        display=pref.mode if pref else None,review=bool(pending),
+                        access=scope(db,user.id,e.id) if 'family' in roles else 'order',
+                        hours=provider.hours if provider else '',restaurant=provider.contact if provider else ''))
+    return out
 
 @router.get('/context/{elder_id}')
 def get_context(elder_id:int,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
@@ -144,7 +158,7 @@ class PreferenceIn(BaseModel):
 
 @router.put('/preferences/{elder_id}')
 def preference(elder_id:int,body:PreferenceIn,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
-    ensure_person(db,user,elder_id)
+    ensure_person(db,user,elder_id,'order')
     if db.get(DiningBinding,elder_id):raise HTTPException(409,'已绑定养老院，只能使用院内选餐；绑定关系由管理员维护')
     inst=db.get(DiningInstitution,body.institution_id)
     if not inst or not inst.active or not getattr(inst,body.mode):raise HTTPException(400,'该机构不支持所选就餐方式')
@@ -189,7 +203,9 @@ def menus(elder_id:int,menu_date:dt.date,db:Session=Depends(get_db),user:User=De
 
 @router.post('/orders/{elder_id}')
 def submit(elder_id:int,body:OrderIn,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
-    ensure_person(db,user,elder_id)
+    from ..services.care import lock
+    lock(db)
+    ensure_person(db,user,elder_id,'order')
     elder=db.get(ElderlyProfile,elder_id)
     if not elder:raise HTTPException(404,'用户档案不存在')
     source=SourceType.self_ if elder.user_id==user.id else SourceType.nurse
@@ -202,6 +218,14 @@ def my_orders(elder_id:int,menu_date:dt.date,db:Session=Depends(get_db),user:Use
     out=[]
     for o in rows:
         x=_order_dict(o);f=db.get(DiningOrder,o.id)
+        from ..services.care import CareMeal
+        care=db.get(CareMeal,o.id)
+        actor=db.get(User,o.submitted_by) if o.submitted_by else None
+        if actor and 'family' in {r.code for r in actor.roles}:
+            x['family_name']=actor.real_name
+        x['special']=bool(care and care.details.get('special'))
+        x['care_meal']=' · '.join([care.details['diet'],care.details['texture']]) if care else ''
+        x['hold']=bool(care and care.hold)
         x['fulfillment']={'institution':f.institution_name,'mode':f.mode,'address':f.address,'contact':f.contact,'status':f.status} if f else None
         from ..supplier_models import SupplierOrderInfo
         info=db.get(SupplierOrderInfo,o.id)
@@ -213,8 +237,12 @@ def my_orders(elder_id:int,menu_date:dt.date,db:Session=Depends(get_db),user:Use
 def cancel(elder_id:int,order_id:int,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
     from ..services.care import lock
     lock(db)
-    ensure_person(db,user,elder_id);o=db.get(MealOrder,order_id)
+    ensure_person(db,user,elder_id,'order');o=db.get(MealOrder,order_id)
     if not o or o.elder_id!=elder_id:raise HTTPException(404,'订单不存在')
+    from ..services.care import CareMeal
+    sheet=db.get(CareMeal,o.id)
+    if sheet and (sheet.hold or sheet.details.get('special')):
+        raise HTTPException(409,'特殊餐或暂停供餐请联系护理人员调整')
     m=db.scalar(select(Menu).where(Menu.menu_date==o.menu_date,Menu.meal_type==o.meal_type));f=db.get(DiningOrder,order_id)
     from ..services.supplier import effective_menu
     if m and f:m=effective_menu(db,m,f.institution_id)
@@ -268,7 +296,7 @@ class HealthIn(BaseModel):
 
 @router.post('/health/{elder_id}')
 def health_submit(elder_id:int,body:HealthIn,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
-    ensure_person(db,user,elder_id)
+    ensure_person(db,user,elder_id,'manage')
     for kind,values in [('allergen',body.allergens),('restriction',body.restrictions)]:
         known=set(db.scalars(select(DictItem.code).where(DictItem.dict_type==kind,DictItem.is_active==True)).all())
         if not set(values)<=known:raise HTTPException(400,'请选择有效的过敏或禁忌项目')
