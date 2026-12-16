@@ -101,7 +101,8 @@ class CareApiTests(unittest.TestCase):
         self.assertNotIn("meds", family["residents"][1])
         self.assertIn("family", family["resident"])
 
-    def test_order_kitchen_feedback_and_assisted_confirmation(self):
+    @patch("backend.domain.now", return_value=now().replace(hour=10, minute=0, second=0, microsecond=0))
+    def test_order_kitchen_feedback_and_assisted_confirmation(self, _fixed_now):
         booking = self.post("order", date=self.day, meal="lunch", items=[1, 7, 14], note="少盐")
         order_id = booking["id"]
         self.assertEqual(booking["status"], "confirmed")
@@ -211,7 +212,8 @@ class CareApiTests(unittest.TestCase):
         self.assertEqual(reply["request"]["status"], "substituted")
         self.assertTrue(reply["request"]["alternative_dish_name"])
 
-    def test_quota_requires_care_confirmation_and_family_review(self):
+    @patch("backend.domain.now", return_value=now().replace(hour=10, minute=0, second=0, microsecond=0))
+    def test_quota_requires_care_confirmation_and_family_review(self, _fixed_now):
         breakfast = self.state("care", resident=8, date=self.day, meal="breakfast")
         order = breakfast["order"]
         if order:
