@@ -38,7 +38,7 @@ interface Recognition {
   interimResults: boolean
   start: () => void
   abort: () => void
-  onresult: (event: { results: { transcript: string }[][] }) => void
+  onresult: (event: { results: ({ transcript: string }[] & {isFinal:boolean})[] }) => void
   onerror: (event: { error: string }) => void
   onend: () => void
 }
@@ -52,6 +52,7 @@ export function voiceInput(
   onText: (text: string) => void,
   onError: (message: string) => void,
   onEnd: () => void,
+  onPreview?: (text:string)=>void,
 ): (() => void) | undefined {
   if (typeof window === 'undefined') return undefined
   const win = window as VoiceWindow
@@ -64,10 +65,11 @@ export function voiceInput(
     const recognition = new Speech()
     recognition.lang = 'zh-CN'
     recognition.continuous = false
-    recognition.interimResults = false
+    recognition.interimResults = !!onPreview
     recognition.onresult = event => {
       const text = event.results?.[0]?.[0]?.transcript?.trim()
-      if (text) onText(text)
+      if (text && onPreview && !event.results[0].isFinal) onPreview(text)
+      else if(text) onText(text)
     }
     recognition.onerror = event => {
       if (event.error === 'aborted') return

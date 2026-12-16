@@ -45,6 +45,7 @@ onMounted(()=>refresh(true))
     <article class="dining-card" v-for="r in rows" :key="r.id">
       <strong>{{r.author}} · {{r.sent.replace('T',' ')}}</strong><p>{{r.text}}</p>
       <p v-if="wish">{{r.reply?'院方回复 · '+r.reply:'待院方回复'}}</p>
+      <p v-else-if="r.reply">家人回复 · {{r.reply}}</p>
     </article>
   </section>
 </template>

@@ -43,7 +43,7 @@ def analyze(db, profile_id, day):
 
     for record in db.scalars(select(PersonalFoodRecord).filter_by(profile_id=profile_id, record_date=day)):
         summarize('actual', record.meal_type, [entry(i.get('dish_id'), i['servings'], i['name']) for i in record.items])
-        rows[-1]['estimated']=record.note.startswith('快速估算') if record.note else False
+        rows[-1]['estimated']=record.note.startswith(('快速估算','按口述估算','图片或手动输入')) if record.note else False
     for order in db.scalars(select(MealOrder).filter_by(elder_id=profile_id, menu_date=day)
                             .where(MealOrder.status != OrderStatus.cancelled)):
         if order.items:

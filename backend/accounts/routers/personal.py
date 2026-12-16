@@ -134,6 +134,7 @@ def intake(profile_id:int, day:dt.date, db:Session=Depends(get_db), user:User=De
     return dict(count=count, missing=missing, totals={k:round(v,1) for k,v in totals.items()})
 
 class RecordIn(BaseModel):
+    create_only:bool=False
     record_date:dt.date
     meal_type:Meal
     items:list[FoodItem]=Field(min_length=1,max_length=20)
@@ -147,9 +148,13 @@ def records(profile_id:int,record_date:dt.date,db:Session=Depends(get_db),user:U
 
 @router.put('/records/{profile_id}')
 def save_record(profile_id:int,body:RecordIn,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
+    from ..services.care import lock
+    lock(db)
     ensure_person(db,user,profile_id,'manage')
     if body.record_date>dt.date.today():raise HTTPException(400,'不能记录未来的实际饮食')
     row=db.scalar(select(PersonalFoodRecord).where(PersonalFoodRecord.profile_id==profile_id,PersonalFoodRecord.record_date==body.record_date,PersonalFoodRecord.meal_type==body.meal_type))
+    if row and body.create_only:
+        raise HTTPException(409,'这餐已有记录，原记录已保留，请先核对。')
     if not row:row=PersonalFoodRecord(profile_id=profile_id,record_date=body.record_date,meal_type=body.meal_type);db.add(row)
     items=[]
     for item in body.items:

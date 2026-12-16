@@ -95,12 +95,20 @@ function quiet(){
   reading.value=false
 }
 onUnmounted(quiet)
+let lastIndex=null
+function recall(){
+  if(lastIndex===null)return '还没有浏览其他搭配。'
+  const target=lastIndex
+  move(target-index.value)
+  return '已回到刚才那份，请核对。'
+}
 function move(by){
   quiet()
   emit('editing')
   if(count.value===1){notice.value='本餐只有这一份搭配，可以自己选菜';return}
   if(index.value+by<0){notice.value='已经是第一份了';return}
   reverse.value=by<0
+  lastIndex=index.value
   index.value=(index.value+by)%count.value
   previous.value=null
   notice.value=''
@@ -138,7 +146,8 @@ function accept(){
 function command(words){
   emit('editing')
   const text=words.replace(/[，。！？\s]/g,'')
-  if(/^(上一份|上一个|刚才那个|还是刚才那个好?)$/.test(text))return move(-1)
+  if(/^(还是)?刚才那(个|份)(好|吧)?$/.test(text)){notice.value=recall();return}
+  if(/^(上一份|上一个)$/.test(text))return move(-1)
   if(/^(换一个|换一份|下一份|再换一份|下一个)$/.test(text))return move(1)
   if(/^(就吃这个|就吃这份|就吃这一份|就做这个)$/.test(text))return accept()
   if(/^(读一下|听一听)$/.test(text))return read()
@@ -195,8 +204,73 @@ function detail(e,id){
   quiet()
   emit('detail',id)
 }
-defineExpose({command})
+function adjust(avoid, cheaper, budget){
+  const amount=d=>d.unit_price==null?NaN:Math.round(Number(d.unit_price)*100)
+  const sum=rows=>rows.reduce((n,d)=>n+amount(d),0)
+  const old=plate.value
+  const match=d=>avoid&&`${d.name} ${d.ingredients||''}`.includes(avoid)
+  if(avoid&&!old.some(match))return `餐盘里没找到“${avoid}”，请核对食材。`
+  if((cheaper||budget!=null)&&(!props.menu||!Number.isFinite(sum(old))))return '当前餐盘没有完整价格，无法比较。'
+  const next=old.map((d,i)=>{
+    if(avoid&&!match(d))return d
+    const pool=pools.value[i].filter(v=>!match(v)&&v.eligible!==false)
+    if(!cheaper&&budget==null)return pool[0]
+    return pool.filter(v=>Number.isFinite(amount(v))).sort((a,b)=>amount(a)-amount(b))[0]
+  })
+  if(next.some(d=>!d))return '没有找到合适的同类替换，原餐盘已保留。'
+  if(budget!=null&&sum(next)>Math.round(budget*100))return '没有找到预算内的搭配，原餐盘已保留。'
+  if(cheaper&&sum(next)>=sum(old))return '没有找到更便宜的搭配，原餐盘已保留。'
+  if(next.every((d,i)=>d.id===old[i].id))return '当前搭配已符合预算。'
+  emit('editing')
+  previous.value=old
+  edits.value[index.value]=next
+  notice.value='已调整餐盘，请核对。尚未提交。'
+  return next.flatMap((d,i)=>d.id===old[i].id?[]:[`${old[i].name}换成${d.name}`]).join('，')+
+    (props.menu&&Number.isFinite(sum(old))&&Number.isFinite(sum(next))?`。原来${sum(old)/100}元，现在${sum(next)/100}元`:'')
+}
+function describe(){
+  return {names:names.value,price:props.menu?price.value:'居家计划', photo:plate.value.find(d=>d.image)?.image,canUndo:!!previous.value,
+    reason:reason.value?.reasons?.join('。'),nutrition:Object.entries(fields).map(([k,[label,unit]])=>
+      `${label}${totals.value[k]==null?'待核对':totals.value[k]+unit}`).join('，')}
+}
+function revert(){
+  if(!previous.value)return '没有可以撤销的换菜操作。'
+  undo()
+  return '已恢复上次换菜前的餐盘。'
+}
+const pinned=ref([]),locked=ref([])
+function keep(){
+  if(!pinned.value.some(v=>v.names===names.value))
+    pinned.value.push({names:names.value,price:price.value,rows:plate.value})
+  notice.value='已留在本次对比中'
+}
+function use(rows){
+  previous.value=plate.value
+  edits.value[index.value]=rows
+  emit('editing')
+  notice.value='已更新餐盘，尚未提交'
+}
+function changeOthers(words){
+  let matches=words?plate.value.filter(d=>words.includes(d.name)).map(d=>d.id):locked.value
+  const keepName=words?.match(/^(?:把)?(.+?)(?:留着|别动|不换|保留)/)?.[1]
+  if(keepName){
+    const options=plate.value.filter(d=>d.name.includes(keepName)||d.ingredients?.includes(keepName))
+    const exact=options.find(d=>d.name===keepName)
+    if(!exact&&options.length!==1)return '没有确定您想保留哪道菜，请说完整菜名。'
+    matches=[(exact||options[0]).id]
+  }
+  if(!matches.length)return '请先选中要保留的菜'
+  const old=price.value
+  const rows=plate.value.map((d,i)=>matches.includes(d.id)?d:pools.value[i].find(x=>x.id!==d.id&&x.eligible!==false)||d)
+  if(rows.every((d,i)=>d===plate.value[i]))return '其他菜暂无合适替换'
+  use(rows)
+  return props.menu?`原来${old}，现在${price.value}`:'已调整居家计划草稿'
+}
+defineExpose({command,adjust,describe,revert,recall,changeOthers,keep,pinned,plate})
 watch(()=>props.dishes,()=>{
+  lastIndex=null
+  pinned.value=[]
+  locked.value=[]
   index.value=0
   edits.value={}
   previous.value=null
@@ -233,6 +307,13 @@ watch(()=>props.dishes,()=>{
     </div>
     <div role="status" class="toolsRow" v-if="notice||previous">{{notice}}<button v-if="previous" @click="undo"><Undo2/>撤销</button></div>
     <button v-if="!menu" class="soft full" @click="step=-2;dialog.showModal()">查看做法</button>
+    <details>
+      <summary>保留喜欢的菜 · 对比套餐</summary>
+      <label v-for="d in plate" :key="d.id" style="display:flex;align-items:center"><input type="checkbox" v-model="locked" :value="d.id">{{d.name}}</label>
+      <button @click="notice=changeOthers()">仅换没勾选的菜</button>
+      <button @click="keep">记住这一份</button>
+      <button class="soft full" v-for="v in pinned" :key="v.names" @click="use(v.rows)">{{v.names}} {{menu?v.price:''}} · 选这份</button>
+    </details>
     <details>
       <summary>整餐营养 · {{totals.energy_kcal==null?'数据待补充':totals.energy_kcal+' 千卡'}}</summary>
       <p v-for="([name,unit],k) in fields" :key="k">{{name}} {{totals[k]==null?'缺数据':totals[k]+unit}}

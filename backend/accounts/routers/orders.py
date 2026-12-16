@@ -35,6 +35,8 @@ class OrderIn(BaseModel):
     dish_ids: list[int] = Field(min_length=1, max_length=MAX_DISHES_PER_MEAL)
     remark: str | None = Field(None, max_length=200)
     expected_revision: str | None = Field(None, max_length=50)
+    expected_cents: int | None = Field(None, ge=0)
+    expected_institution: int | None = None
 
 
 def _order_dict(o: MealOrder) -> dict:
@@ -110,6 +112,11 @@ def _submit_core(db: Session, elder: ElderlyProfile, body: OrderIn,
         dishes.append(mi.dish)
 
     # ---- 二次校验：硬约束 ----
+    if body.expected_institution is not None and ctx["institution_id"] != body.expected_institution:
+        raise HTTPException(409, "供餐机构已改变，请重新核对")
+    if body.expected_cents is not None and (any(d.unit_price is None for d in dishes) or
+            sum(round(d.unit_price * 100) for d in dishes) != body.expected_cents):
+        raise HTTPException(409, "餐费已变化，请重新核对价格")
     c = compile_for(db, elder.id)
     blocked = []
     for d in dishes:

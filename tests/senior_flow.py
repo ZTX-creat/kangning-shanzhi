@@ -9,6 +9,7 @@ from sqlalchemy import create_engine,select
 from sqlalchemy.orm import Session
 from fastapi import HTTPException
 from backend.accounts import main
+from backend import companion, unified
 from backend.accounts.models import Base, User, Dish, Role
 from backend.accounts.routers import dining, personal, nutrition, supplier, family
 from backend.accounts.dining_models import FamilyLink
@@ -38,6 +39,41 @@ def run(db):
     mode=family.ModeIn(mode='senior')
     today=dt.date.today()
     level('view')
+    if sys.platform=='win32':
+        from PIL import Image,ImageDraw,ImageFont
+        import base64,io
+        sample=Image.new('RGB',(800,220),'white')
+        ImageDraw.Draw(sample).text((40,50),'午餐  番茄炒蛋  12元',fill='black',font=ImageFont.truetype('C:/Windows/Fonts/msyh.ttc',58))
+        stream=io.BytesIO()
+        sample.save(stream,'JPEG')
+        photo=companion.Photo(kind='menu',image=base64.b64encode(stream.getvalue()).decode())
+        result=companion.photo(pid,photo,db,elder)
+        assert '番茄炒蛋' in result['text'] and '12元' in result['text'],result
+    message=companion.Message(recipient=expert.id,text="请帮我核对餐食")
+    forbidden(companion.submit_request,pid,message,db,helper)
+    db.rollback()
+    letter=companion.submit_request(pid,message,db,elder)
+    assert any(row['id']==letter['id'] for row in companion.inbox(db,expert))
+    companion.handle(letter['id'],companion.Reply(),db,expert)
+    assert companion.requests(pid,db,elder)['rows'][0]['status']=='处理中'
+    companion.handle(letter['id'],companion.Reply(reply='已核对'),db,expert)
+    assert companion.requests(pid,db,elder)['rows'][0]['reply']=='已核对'
+    manager=db.scalar(select(User).where(User.roles.any(Role.code=='admin')))
+    for role,actor in [('supplier',provider),('nutrition',expert),('admin',manager)]:
+        request=companion.Brief(role=role,day=today,profile=pid if role=='nutrition' else None)
+        assert companion.brief(request,db,actor)['facts']
+        forbidden(companion.brief,request,db,elder)
+    note=companion.Notes(enabled=True,preferences='喜欢米饭',tasks=[{'text':'买青菜'}])
+    note.revision=companion.notes(pid,db,elder)['revision']
+    saved=companion.save(pid,note,db,elder)
+    assert saved['tasks'][0]['text']=='买青菜'
+    assert companion.notes(pid,db,helper)['preferences']!='喜欢米饭'
+    try:
+        companion.save(pid,note,db,elder)
+        raise AssertionError('stale notes accepted')
+    except HTTPException as e:
+        assert e.status_code==409
+        db.rollback()
     forbidden(family.display,pid,mode,db,helper)
     record=personal.RecordIn(record_date=today,meal_type='lunch',items=[dict(name='测试',servings=0)],note='快速估算 · 没有吃')
     forbidden(personal.save_record,pid,record,db,helper)
@@ -48,6 +84,12 @@ def run(db):
     family.display(pid,mode,db,helper)
     assert dining.people(db,elder)[0]['display']=='senior'
     personal.save_record(pid,record,db,helper)
+    try:
+        personal.save_record(pid,record.model_copy(update={'create_only':True,'note':'冲突'}),db,elder)
+        raise AssertionError('existing record overwritten')
+    except HTTPException as e:
+        assert e.status_code==409
+        db.rollback()
     assessment=nutrition.assessment(pid,today,db,expert)
     lunch=next(r for r in assessment['analysis']['rows'] if r['meal']=='lunch' and r['source']=='actual')
     assert lunch['estimated'] and not any(lunch['totals'].values())
@@ -57,10 +99,44 @@ def run(db):
     supplier.save_menu(supplier.MenuIn(menu_date=day,meal_type='lunch',published=True,
         deadline_at=dt.datetime.combine(day,dt.time(11)),items=[dict(dish_id=d.id,capacity=10) for d in products[:50]]),db,provider)
     menu=dining.menus(pid,day,db,elder)['meals'][0]
+    from backend.meal_alerts import due
+    book=db.get(companion.Notebook,(elder.id,pid))
+    def alerts(hour,minute):
+        return [kind for kind,_ in due(db,book,dt.datetime.combine(day,dt.time(hour,minute)))]
+    assert 'deadline' in alerts(10,30)
     order=dining.OrderIn(menu_date=day,meal_type='lunch',dish_ids=[menu['items'][0]['id']],expected_revision='')
     forbidden(dining.submit,pid,order,db,helper)
     level('order')
+    from backend.accounts.routers import messages
+    req=messages.send(pid,'care',messages.Text(text='【用餐协助】请选午餐'),helper.id,db,elder)
+    assert companion.family_progress(pid,db,helper)[0]['id']==req['id']
+    companion.family_reply(pid,req['id'],companion.Reply(),db,helper)
+    assert companion.family_progress(pid,db,elder)[0]['status']=='处理中'
+    companion.family_reply(pid,req['id'],companion.Reply(reply='请查看订单'),db,helper)
+    assert any(r['reply']=='请查看订单' for r in companion.family_progress(pid,db,elder))
+    try:
+        dining.submit(pid,order.model_copy(update={'expected_cents':99999999}),db,helper)
+        raise AssertionError('price change accepted')
+    except HTTPException as e:
+        assert e.status_code==409
+        db.rollback()
     result=dining.submit(pid,order,db,helper)
+    assert 'deadline' not in alerts(10,30)
+    assert 'meal' not in alerts(11,19)
+    assert 'meal' in alerts(11,20)
+    assert 'meal' not in alerts(11,30)
+    from backend.accounts.services.care import CareMeal
+    from backend.accounts.models import MealOrder, OrderStatus
+    care=db.get(CareMeal,result['id'])
+    if care:
+        care.hold='测试暂停'
+        db.flush()
+        assert 'meal' not in alerts(11,20)
+        db.rollback()
+    db.get(MealOrder,result['id']).status=OrderStatus.cancelled
+    db.flush()
+    assert 'meal' not in alerts(11,20)
+    db.rollback()
     try:
         dining.submit(pid,order,db,elder)
         raise AssertionError('Concurrent order was overwritten')
@@ -73,6 +149,9 @@ def run(db):
         supplier.progress(result['id'],supplier.ProgressIn(status=status),db,provider)
         assert dining.my_orders(pid,day,db,elder)[0]['fulfillment']['status']==status
     family.revoke(helper.id,pid,db,elder)
+    assert 'meal' not in alerts(11,20)
+    forbidden(companion.family_progress,pid,db,helper)
+    forbidden(companion.notes,pid,db,helper)
     forbidden(dining.my_orders,pid,day,db,helper)
     print('Family consent, meal, fulfillment and dietitian analysis passed')
 

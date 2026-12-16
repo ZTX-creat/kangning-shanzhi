@@ -46,3 +46,11 @@
 .senior .accountMain .daily .szTray{bottom:calc(86px + env(safe-area-inset-bottom))}
 .senior .toast.show{bottom:calc(100px + env(safe-area-inset-bottom))}
 @media(max-width:380px){.senior .daily .deck .toolsRow svg{display:none}.senior .daybar .tools button{padding-inline:3px}.senior .daybar .bound{flex-wrap:wrap}}
+.unified.senior.extra,.unified.senior.extra .accountMain :is(.daily,.accountLinks,.panel,.dining-card,.talk.big){font-size:28px;overflow-wrap:anywhere}
+.unified.senior.extra .accountMain :is(h1,h2){font-size:36px}
+.unified.senior.extra .accountMain :is(.primary,.strong,.care-btn,.dining-primary){min-height:88px}
+.unified.senior.extra .accountMain .micro span{width:144px;height:144px}
+.unified.senior.extra .accountMain :is(.feedback,.plates,.mealTabs){grid-template-columns:1fr}
+.unified.senior.extra .accountMain .mealTabs button{flex-direction:row;gap:16px}
+.unified.senior.extra .toolsRow{flex-wrap:wrap}
+.unified:not(.senior) .accountMain .elderBack{display:flex;align-items:center;gap:8px;background:#e2f1e7;color:#135538;min-height:48px;border:0;padding:10px 16px;border-radius:8px;font-size:18px;margin:8px auto;cursor:pointer}

@@ -17,6 +17,7 @@ const props = defineProps<{
   account?: {history:typeof getAssistantHistory; send:typeof sendAssistant; clear:typeof clearAssistant}
   inlineOnly?: boolean
   command?: (text:string)=>boolean
+  fullAssistant?: (text:string)=>void
   ctx: Context
   notify: (text: string) => void
   speak: (text: string) => void
@@ -92,6 +93,11 @@ async function send(text = input.value) {
   const content = text.trim()
   if (!content || loading.value || historyLoading.value) return
   input.value = ''
+  if(props.fullAssistant&&/订餐|订饭|订好|订了|多少钱|订单|配送|三餐|截止|餐盘|提醒我|计时|家人帮|买菜清单|拍照|营养汇总|今天吃什么|明天吃什么|最近一周/.test(content)){
+    open.value=false
+    props.fullAssistant(content)
+    return
+  }
   if(props.command?.(content)){open.value=false;return}
   messages.value.push({ sender: 'user', content, created_at: new Date().toISOString() })
   loading.value = true

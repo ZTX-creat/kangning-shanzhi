@@ -26,3 +26,6 @@ yishan/
 codex006/
 # Screenshots written by manual UI scripts at the repository root
 /*.png
+# Local image-recognition model weights (documented in models/README.md)
+models/food-clip.onnx
+models/tokenizer.json

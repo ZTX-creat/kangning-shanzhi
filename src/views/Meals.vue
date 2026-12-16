@@ -1,10 +1,12 @@
 <script setup lang="js">
-import {computed,ref,onMounted,onUnmounted} from 'vue'
+import {computed,ref,onMounted,onUnmounted,nextTick,watch} from 'vue'
+import {mealAlert} from '../lib/companionDay'
 import MealDeck from './MealDeck.vue'
 import {Sunrise,Sun,Moon,CalendarDays,ChefHat,Store,Bike,Bot,BookOpen,ChevronLeft,ChevronRight,NotebookPen,ArrowRight,LayoutGrid,RefreshCw,Utensils,Building2,Search,Mic,X,Plus,Trash2,HeartPulse,ClipboardList} from 'lucide-vue-next'
 import {offset,label} from '../lib/daily'
 import {voiceInput,speak} from '../lib/speech'
-const props=defineProps(['data','forms','large','voiceAction'])
+const props=defineProps(['data','forms','large','voiceAction','familyFirst'])
+defineEmits(['help','plan'])
 const s=computed(()=>props.data)
 const person=computed(()=>s.value.people.find(p=>p.id===s.value.id))
 const home=s.value.page==='home', elderHome=home&&s.value.senior
@@ -17,7 +19,7 @@ const slot=ref(s.value.askMeal), turn=ref(0), group=ref(''), q=ref(''), busy=ref
 const simple=ref(localStorage.getItem('daily-simple')==='true')
 const browse=ref(!s.value.manual&&(s.value.senior||simple.value))
 const now=ref(Date.now())
-const timer=menu?setInterval(()=>now.value=Date.now(),1000):null
+const timer=menu||elderHome?setInterval(()=>now.value=Date.now(),1000):null
 onUnmounted(()=>clearInterval(timer))
 const row=computed(()=>s.value.rows.find(r=>r.key===slot.value))
 const currentMenu=computed(()=>s.value.menus.find(m=>m.meal_type===slot.value))
@@ -29,13 +31,74 @@ const nextMeal=computed(()=>s.value.rows.find(r=>s.value.menus.some(m=>m.meal_ty
 const deck=computed(()=>browse.value&&canPick.value&&list.value.length>0)
 const arrangement=computed(()=>row.value.ordered||row.value.planned)
 const served=computed(()=>row.value.ordered?.fulfillment)
+const needsCheck=computed(()=>!!(s.value.warning||row.value.ordered?.hold||arrangement.value?.items.some(i=>i.eligible===false)))
+const pickup=computed(()=>!needsCheck.value&&!row.value.actual&&served.value?.mode!=='delivery'&&served.value?.status!=='completed'&&row.value.ordered?.supplier_info?.pickup_code)
+const serviceLine=computed(()=>[row.value.ordered?.serve_at?.slice(11,16),served.value?.institution,
+  served.value&&({delivery:'送餐到家',community:'社区就餐'}[served.value.mode]||'院内用餐'),served.value?.address].filter(Boolean).join(' · '))
+const summary=computed(()=>{
+  const r=row.value
+  if(r.ordered?.hold)return '供餐已暂停，请联系护理人员核对。'
+  if(needsCheck.value)return '这餐需要重新核对，请联系工作人员。'
+  if(r.actual)return '已记录本餐情况'
+  if(!r.ordered)return '已保存计划，还没有下单。'
+  if(served.value?.status==='completed')return (r.ordered.family_name?`家人${r.ordered.family_name}已帮您订好${r.label}，`:'')+'供餐已完成'
+  if(served.value?.status==='delivering')return '正在配送，请留意送餐。'
+  if(served.value?.status==='ready')return served.value.mode==='delivery'?'已备好，等待配送。':'餐食已备好，请前往领取。'
+  return (r.ordered.family_name?`家人${r.ordered.family_name}已帮您订好`:'已订好')+r.label+'，不用重复订餐。'
+})
 const ctx=computed(()=>person.value.context)
 const timeLeft=computed(()=>Math.ceil((Date.parse(currentMenu.value?.deadline)-now.value)/60000))
 const complete=computed(()=>s.value.rows.every(r=>r.actual||r.order||r.plan))
 const deadline=computed(()=>currentMenu.value?.deadline?.replace('T',' ').slice(currentMenu.value.deadline.startsWith(s.value.day)?11:5,16))
 const phone=computed(()=>person.value.restaurant?.match(/[\d][\d -]{5,18}\d/)?.[0].replace(/\s/g,''))
 const draftKey=computed(()=>`plate:${s.value.owner}:${s.value.id}:${s.value.day}:${slot.value}:${menu?ctx.value.institution_id:'home'}`)
+const autonomous=ref(false),outside=ref(JSON.parse(localStorage.getItem('outside:'+s.value.owner)||'{}'))
+const outsideKey=key=>[s.value.id,s.value.day,key].join('/')
+function markOutside(value){
+  outside.value=Object.fromEntries(Object.entries(outside.value).filter(([key])=>key.split('/')[1]>=s.value.today))
+  outside.value[outsideKey(slot.value)]=value
+  localStorage.setItem('outside:'+s.value.owner,JSON.stringify(outside.value))
+}
 const quick=ref(false),later=ref(false),changing=ref(false),contact=ref(false)
+// Compare only the order being edited. Never replace a draft during a background check.
+const conflict=ref(''),offline=ref(false)
+let checking=false,watchTimer,disposed=false
+const stamp=o=>JSON.stringify([o?.id,o?.revision,o?.hold,o?.special,o?.fulfillment?.status,o?.items?.map(i=>i.dish?.id??i.id)])
+async function syncOrder(){
+  if(disposed||document.hidden||checking||busy.value||!menu||!row.value||conflict.value)return
+  const before=row.value,key=slot.value,day=s.value.day
+  checking=true
+  try{
+    const orders=await props.forms.read(`/dining/orders/${s.value.id}?menu_date=${day}`)
+    if(disposed||before!==row.value||busy.value||day!==s.value.day)return
+    offline.value=false
+    const fresh=orders.find(o=>o.meal_type===key&&o.status!=='cancelled')
+    if(stamp(fresh)===stamp(before.ordered))return
+    if(!editing.value&&!changing.value&&!quick.value&&!document.querySelector('dialog[open],.assistant-panel')&&elderHome){
+      await props.forms.refresh()
+    }else conflict.value=`${before.label}订单有变化，请先查看最新安排。您的选择还没有提交。`
+  }catch{offline.value=true}
+  finally{checking=false}
+}
+watch([slot,()=>s.value.rows],()=>{conflict.value=''})
+async function reviewOrder(){
+  modal.value?.close()
+  changing.value=editing.value=quick.value=false
+  if(!elderHome)return go('orders')
+  await props.forms.refresh()
+}
+onMounted(()=>{
+  if(!menu)return
+  watchTimer=setInterval(syncOrder,12000)
+  document.addEventListener('visibilitychange',syncOrder)
+  window.addEventListener('online',syncOrder)
+})
+onUnmounted(()=>{
+  disposed=true
+  clearInterval(watchTimer)
+  document.removeEventListener('visibilitychange',syncOrder)
+  window.removeEventListener('online',syncOrder)
+})
 const feedback=[['全部吃完',1],['吃了一半',.5],['吃了一点',.25],['没有吃',0]]
 const canChange=computed(()=>!row.value.actual&&!row.value.ordered?.hold&&!row.value.ordered?.special&&
   (!served.value||served.value.status==='submitted')&&canPick.value&&!!list.value.length&&!!row.value.order===menu)
@@ -44,16 +107,39 @@ function status(r){
   if(r.ordered?.hold)return '已暂停'
   if(r.ordered?.special)return '特殊餐'
   if(r.order)return r.status==='已提交'?r.ordered.family_name?'家人已订':'已订好':r.status
-  if(r.plan)return '已安排'
+  if(r.plan)return '有计划'
+  if(outside.value[outsideKey(r.key)])return '自行安排'
   const m=s.value.menus.find(x=>x.meal_type===r.key)
   return !menu?'待安排':!m?'暂无菜单':!open(m)?'已截止':m.items.length?'待选择':'暂无可选'
 }
 function initial(){
   const r=s.value.rows.find(x=>x.key===slot.value)
-  if(r?.order||r?.plan||!menu)return
-  const urgent=s.value.menus.filter(m=>open(m)&&m.items.length&&!s.value.rows.some(x=>x.key===m.meal_type&&(x.order||x.actual||x.plan)))
+  if(!menu)return
+  const urgent=s.value.menus.filter(m=>!outside.value[outsideKey(m.meal_type)]&&open(m)&&m.items.length&&!s.value.rows.some(x=>x.key===m.meal_type&&(x.order||x.actual||x.plan)))
     .sort((a,b)=>Date.parse(a.deadline)-Date.parse(b.deadline))
-  if(urgent.length&&(!open(currentMenu.value)||!list.value.length||r?.actual||Date.parse(urgent[0].deadline)-now.value<=1800000))slot.value=urgent[0].meal_type
+  if(urgent.length&&(r?.order||r?.plan||!open(currentMenu.value)||!list.value.length||r?.actual||Date.parse(urgent[0].deadline)-now.value<=1800000))slot.value=urgent[0].meal_type
+}
+const alertMeal=computed(()=>mealAlert(s.value.rows,s.value.menus.filter(m=>!outside.value[outsideKey(m.meal_type)]),now.value))
+const briefKey=`brief:${s.value.owner}:${s.value.id}`
+const autoBrief=ref(localStorage.getItem(briefKey)==='yes')
+watch(()=>alertMeal.value?.text,()=>{
+  const alert=alertMeal.value
+  if(!elderHome||!alert||!autoBrief.value||s.value.family||document.hidden||document.querySelector('dialog[open]')||window.speechSynthesis?.speaking)return
+  const stamp=`${s.value.today}:${alert.slot}:${alert.text.includes('供餐')?'serve':'deadline'}`
+  if(sessionStorage.getItem(briefKey+':alert')===stamp)return
+  sessionStorage.setItem(briefKey+':alert',stamp)
+  speak(alert.text)
+})
+function briefing(){
+  const overview=s.value.rows.map(r=>`${r.label}${status(r)}`).join('，')
+  const plate=deckRef.value?.describe()
+  speak(`${person.value.name}，${s.value.greeting}。${overview}。`+(alertMeal.value?.text||'')+
+    (plate?`给您搭配的${row.value.label}有${plate.names}，${plate.price}。看看喜欢吗？`:arrangement.value?[summary.value,row.value.order||row.value.plan,serviceLine.value].filter(Boolean).join('。'):''),{onError:m=>error.value=m})
+}
+function toggleBrief(){
+  autoBrief.value=!autoBrief.value
+  localStorage.setItem(briefKey,autoBrief.value?'yes':'no')
+  if(autoBrief.value)briefing()
 }
 if(elderHome)initial()
 let request=0
@@ -93,7 +179,37 @@ function command(text){
   }else if(deckRef.value)deckRef.value.command(text)
   else props.forms.toast('请先选中要调整的餐次，已订餐食请点修改',true)
 }
-defineExpose({command})
+function prepareRecord(text){
+  if(!elderHome||!arrangement.value||row.value.actual||s.value.day!==s.value.today)return
+  const parts=text.split(/[，,、。；;]/).map(x=>x.trim()).filter(Boolean)
+  const draft=new Map()
+  const dishes=arrangement.value.items.map(i=>({...i,name:i.dish?.name||i.name}))
+  for(const part of parts){
+    const m=part.match(/^(.{1,16}?)(全吃完了?|吃完了?|吃光了?|吃了?一半|吃了?一点|没吃|没喝|喝了?一半|喝完了?)$/)
+    if(!m)return
+    const matches=dishes.filter(d=>d.name?.includes(m[1]))
+    if(matches.length!==1||draft.has(matches[0].name))return
+    const d=matches[0]
+    const fraction=m[2].startsWith('没')?0:m[2].includes('一半')?.5:m[2].includes('一点')?.25:1
+    draft.set(d.name,{name:d.name,dish_id:d.dish?.id||d.id,servings:Number(((d.qty??d.servings??1)*fraction).toFixed(2))})
+  }
+  if(!draft.size)return
+  show('记一餐',slot.value)
+  items.value=[...draft.values()]
+  const missing=dishes.filter(d=>!draft.has(d.name)).map(d=>d.name)
+  note.value='按口述估算'+(missing.length?'，未说明：'+missing.join('、'):'')
+  return true
+}
+function photoRecord(text){
+  if(!elderHome||row.value.actual||s.value.day!==s.value.today)return false
+  const foods=text.split(/[，,、；;\n]/).map(v=>v.trim()).filter(Boolean)
+  if(!foods.length||foods.length>20||foods.some(v=>v.length>50))return false
+  show('记一餐',slot.value)
+  items.value=foods.map(name=>({name,servings:1}))
+  note.value='图片或手动输入 · 每项暂按一份估算，请核对实际食用份量'
+  return true
+}
+defineExpose({command,slot,deckRef,prepareRecord,photoRecord})
 function estimate([title,fraction]){
   show('记一餐',slot.value)
   items.value.forEach(i=>i.servings=Number((i.servings*fraction).toFixed(2)))
@@ -101,20 +217,23 @@ function estimate([title,fraction]){
 }
 const uncertain=ref(false)
 async function verify(){
+  if(busy.value)return
   busy.value=true
   try{
     const {id,day}=s.value
     const rows=await props.forms.read(menu?`/dining/orders/${id}?menu_date=${day}`:`/personal/plans/${id}?plan_date=${day}`)
     const found=rows.find(r=>r.meal_type===slot.value&&r.status!=='cancelled')
     const ids=found?.items.map(i=>i.dish?.id??i.id)||[]
-    if(ids.length===selected.value.length&&ids.length&&selected.value.every(d=>ids.includes(d.id))){
+    if(ids.length===selected.value.length&&ids.length&&selected.value.every(d=>ids.includes(d.id))&&!found.hold){
       sessionStorage.removeItem(draftKey.value)
       modal.value.close()
-      props.forms.toast('已核实，这餐已安排')
+      props.forms.toast(menu?'已核实，已有相同菜品的订单':'已核实，计划已保存')
+      changing.value=editing.value=false
       await props.forms.refresh()
     }else{
       error.value=found?'已有不同安排，请返回查看后再修改':'暂未查到这餐，请重新核对后提交'
       uncertain.value=!!found
+      if(found&&menu)conflict.value='已有订单，请先查看最新安排。'
     }
   }catch{error.value='暂时无法核实，请联网后再查'}finally{busy.value=false}
 }
@@ -153,6 +272,7 @@ function loadSelection(){
   chosen.value=(existing?.items||[]).map(i=>i.dish?.id||i.id).filter(id=>list.value.some(d=>d.id===id))
 }
 function changeSlot(key){
+  if(busy.value)return
   if(!menu)return go('recipes',s.value.day,key)
   slot.value=key
   recommendedOnly.value=false
@@ -179,16 +299,17 @@ function show(type,key){
   if(!modal.value.open)modal.value.showModal()
 }
 async function save(){
-  if(busy.value)return
+  if(busy.value||uncertain.value||conflict.value&&kind.value==='确认订餐')return
   if(kind.value!=='记一餐'&&!canPick.value){error.value='本餐已截止，请返回选择其他餐次';return}
   busy.value=true
   error.value=''
   const id=s.value.id, date=s.value.day, meal_type=slot.value
   try{
     if(kind.value==='记一餐'){
-      await props.forms.write('/personal/records/'+id,{record_date:date,meal_type,items:items.value,feeling:feeling.value,note:note.value})
+      await props.forms.write('/personal/records/'+id,{create_only:!row.value.actual,record_date:date,meal_type,items:items.value,feeling:feeling.value,note:note.value})
     }else if(menu){
-      await props.forms.write('/dining/orders/'+id,{menu_date:date,meal_type,dish_ids:proposed.value||chosen.value,expected_revision:row.value.ordered?.revision||''},'POST')
+      const expected_cents=selected.value.every(d=>d.unit_price!=null)?selected.value.reduce((n,d)=>n+Math.round(d.unit_price*100),0):undefined
+      await props.forms.write('/dining/orders/'+id,{menu_date:date,meal_type,dish_ids:proposed.value||chosen.value,expected_cents,expected_institution:ctx.value.institution_id,expected_revision:row.value.ordered?.revision||''},'POST')
     }else{
       await props.forms.write('/personal/plans/'+id,{plan_date:date,meal_type,dish_ids:proposed.value||chosen.value,expected_revision:row.value.planned?.revision||''})
     }
@@ -202,7 +323,7 @@ async function save(){
   }catch(e){
     uncertain.value=e instanceof TypeError&&kind.value!=='记一餐'
     error.value=uncertain.value?'连接中断，可能已提交。请先核实结果。':e.message
-  }finally{busy.value=false}
+  }finally{busy.value=false;if(error.value&&!uncertain.value)syncOrder()}
 }
 function compact(){
   simple.value=!simple.value
@@ -210,6 +331,10 @@ function compact(){
 }
 function listen(){voiceInput(text=>q.value=text,alert,()=>{})}
 onMounted(()=>{
+  if(elderHome&&autoBrief.value&&!s.value.family&&!document.hidden&&sessionStorage.getItem(briefKey)!==s.value.today){
+    sessionStorage.setItem(briefKey,s.value.today)
+    nextTick(briefing)
+  }
   if(picker)loadSelection()
   if(records&&s.value.activeRecord&&s.value.day<=s.value.today)show('记一餐',s.value.activeRecord)
 })
@@ -217,8 +342,11 @@ onMounted(()=>{
 
 <template>
   <div class="daily szMeals" :class="{big:large,deckPage:deck}" :data-editing="editing||busy||loading||changing||quick">
+    <p v-if="offline" role="status">暂时查不到最新订单，页面显示上次的安排。<button @click="syncOrder">重新核对</button></p>
+    <p v-if="conflict" role="alert">{{conflict}} <button @click="reviewOrder">查看最新安排</button></p>
     <section v-if="elderHome" class="today">
-      <div class="headline"><h1>{{person.name}}，{{s.greeting}}</h1><button @click="go('calendar')">{{label(s.day)}}</button></div>
+      <div class="headline"><h1>{{person.name}}，{{s.greeting}}</h1><button class="listenDay" @click="briefing">听今日安排</button></div>
+      <button v-if="alertMeal" class="guide full" role="status" @click="choose(alertMeal.slot)">{{alertMeal.text}}</button>
       <div class="mealTabs">
         <button v-for="(r,n) in s.rows" :key="r.key" :aria-pressed="slot===r.key" @click="choose(r.key)">
           <component :is="icons[n]"/>{{r.label}}<span>{{status(r)}}</span>
@@ -228,14 +356,19 @@ onMounted(()=>{
       <p v-if="error&&!modal?.open" role="alert">{{error}}</p>
       <template v-if="(arrangement||row.actual)&&!changing">
         <h2>{{row.label}} · {{status(row)}}</h2>
-        <p v-if="row.ordered?.family_name">家人{{row.ordered.family_name}}已帮您订好{{row.label}}</p>
-        <p v-if="row.ordered?.hold" class="guide">供餐已暂停，请联系护理人员核对。</p>
-        <p v-else-if="row.ordered?.special" class="guide">{{row.ordered.care_meal}} · 已安排特殊配餐，如需调整请联系工作人员。</p>
-        <p v-if="served">{{served.institution}} · {{served.mode==='delivery'?'送餐到家':served.mode==='community'?'社区就餐':'院内用餐'}} · {{served.address}}</p>
-        <p v-if="row.ordered?.supplier_info">共 {{row.ordered.supplier_info.total}} 元</p>
-        <button class="summaryDish" v-for="d in (arrangement?.items||[]).map(i=>i.dish||i)" :key="d.id" @click="forms.dish(d.id)">
-          <img v-if="d.image" :src="d.image" alt="">{{d.eligible===false?'需重新核对：':''}}{{d.name}}<ChevronRight/>
-        </button>
+        <div class="receipt" :class="{guide:needsCheck}" role="status">
+          <strong>{{summary}}</strong>
+          <p v-if="row.ordered?.special&&!row.ordered.hold">{{row.ordered.care_meal}} · 已安排特殊配餐，如需调整请联系工作人员。</p>
+          <p v-if="serviceLine">{{serviceLine}}</p>
+          <span v-if="row.ordered?.supplier_info?.total!=null">共 {{row.ordered.supplier_info.total}} 元</span>
+          <div v-if="pickup" class="pickup">取餐码 <b>{{pickup}}</b></div>
+        </div>
+        <div class="dishGrid">
+          <button class="summaryDish" v-for="i in arrangement?.items" :key="(i.dish||i).id" @click="forms.dish((i.dish||i).id)">
+            <img v-if="(i.dish||i).image" :src="(i.dish||i).image" alt="">
+            <span>{{i.eligible===false?'需重新核对：':''}}{{(i.dish||i).name}}</span>
+          </button>
+        </div>
         <template v-if="row.actual">
           <p>实际饮食 · {{row.actual.items.map(i=>i.name+' '+i.servings+'份').join('、')}}</p><p>{{row.actual.note}}</p>
           <button class="soft full" @click="show('记一餐',slot)">修改饮食记录</button>
@@ -246,10 +379,20 @@ onMounted(()=>{
           <div class="inline between"><button @click="show('记一餐',slot)">分别记录</button><button @click="later=true;quick=false">稍后再说</button></div>
         </template>
         <button v-else-if="!row.ordered?.hold" class="soft full" @click="quick=true;later=false">记录吃了多少</button>
-        <button v-if="row.order" class="strong full" @click="go('orders')">{{served?.status==='delivering'?'查看配送':'查看订单'}}</button>
+        <button v-if="row.order" class="full" :class="quick||served?.status==='completed'?'soft':'strong'" @click="go('orders')">{{served?.status==='delivering'?'查看配送':'查看订单'}}</button>
+        <button v-if="row.plan&&!row.order&&menu&&canPick" class="strong full" @click="go('menu')">去选餐</button>
         <button v-if="canChange" @click="changing=true">修改这餐</button>
       </template>
       <p v-else-if="s.warning" class="guide">{{s.warning}}</p>
+      <template v-else-if="outside[outsideKey(slot)]&&!arrangement">
+        <h2>{{row.label}}自己安排</h2><p>仅在此设备标记，未提交订单。</p>
+        <button class="soft full" @click="markOutside(false)">恢复选餐</button>
+      </template>
+      <template v-else-if="familyFirst&&!autonomous&&!changing">
+        <h2>{{row.label}}还没有安排</h2>
+        <button class="strong full" @click="$emit('help')">请家人帮我</button>
+        <button @click="autonomous=true">我想自己选</button>
+      </template>
       <p v-else-if="loading">正在查找菜谱…</p>
       <template v-else-if="deck">
         <div class="headline"><h2>{{menu?'这餐吃这些，好吗？':'这餐做这些，好吗？'}}</h2>
@@ -278,13 +421,23 @@ onMounted(()=>{
         <button v-else class="soft full" @click="go('calendar',offset(s.day,1),'breakfast')">查看明天的餐食<ChevronRight/></button>
       </section>
       <div class="extras">
+        <button v-if="!familyFirst||autonomous||arrangement" @click="$emit('help')">请家人帮我</button>
+        <button v-if="!row.order" @click="go('orders')">我的订单</button>
+      </div>
+      <details class="moreMeals">
+        <summary>更多服务与设置</summary>
+        <div class="extras">
+        <button @click="go('calendar')">{{label(s.day)}} · 三餐日历</button>
+        <button @click="$emit('plan')">提前安排三餐</button>
+        <button v-if="!arrangement&&!row.actual&&!outside[outsideKey(slot)]" @click="markOutside(true)">这顿我自己安排</button>
         <button v-if="!s.bound" @click="scene(menu)">{{menu?'自己做饭':'机构助餐'}}</button>
         <button v-if="!s.bound" @click="go('service',s.day,slot,'delivery')">送餐到家</button>
         <button v-if="!s.bound" @click="go('service',s.day,slot,'community')">社区就餐</button>
-        <button v-if="!row.order" @click="go('orders')">我的订单</button>
+        <button v-if="!s.family" :aria-pressed="autoBrief" @click="toggleBrief">{{autoBrief?'关闭自动播报':'开启自动播报'}}</button>
         <button v-if="!arrangement&&!row.actual" @click="show('记一餐',slot)">记一餐</button>
         <button @click="go('knowledge')">健康知识</button><button @click="go('all')">全部功能</button>
-      </div>
+        </div>
+      </details>
     </section>
     <template v-else>
     <div class="greeting">
@@ -463,13 +616,27 @@ onMounted(()=>{
           <p v-if="!canPick" role="alert">已停止选餐，请返回选择其他餐次。</p>
         </template>
         <p role="alert" v-if="error">{{error}}</p>
-        <button v-if="uncertain" type="button" class="strong" :disabled="busy" @click="verify">核实提交结果</button>
+        <template v-if="conflict&&kind==='确认订餐'">
+          <p role="alert">{{conflict}}</p>
+          <button type="button" class="strong" @click="reviewOrder">查看最新安排</button>
+        </template>
+        <button v-else-if="uncertain" type="button" class="strong" :disabled="busy" @click="verify">核实提交结果</button>
         <button v-else-if="kind!=='记一餐'||!note.startsWith('快速估算')" class="strong" :disabled="busy||(kind!=='记一餐'&&!canPick)">{{busy?'保存中':kind==='记一餐'?'保存实际饮食':menu?'提交订单':'确认保存'}}</button>
       </form>
     </dialog>
   </div>
 </template>
 <style scoped>
+.today .listenDay{background:transparent;text-decoration:underline;padding:0 6px}
+.receipt{background:#e4f4ea;color:#124831;padding:12px 16px;border-radius:8px;overflow-wrap:anywhere}
+.pickup{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pickup b{font-size:1.6em}
+.dishGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.today .dishGrid button{flex-direction:column;gap:0;margin:0;padding:0 0 6px;overflow:hidden;background:white;border:1px solid #bdd3c7}
+.dishGrid img{width:100%;height:clamp(88px,13svh,160px);object-fit:cover}
+.dishGrid span{padding:4px;white-space:normal;overflow-wrap:anywhere}
+.moreMeals{margin-top:14px;border-top:1px solid #bdd3c7}
+.moreMeals summary{padding:12px 0;cursor:pointer;font-weight:700}
 .startMeal{width:100%;margin-bottom:16px}
 .mealSwitch{margin:12px 0}
 .daily .mealSwitch button{flex:1;min-height:52px;padding:4px;gap:4px}

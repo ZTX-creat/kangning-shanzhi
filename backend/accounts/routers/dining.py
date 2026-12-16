@@ -15,6 +15,7 @@ from ..services.serialize import dish_dict
 from ..services.restrictions import compile_for, filter_menu
 from .orders import OrderIn, _submit_core, _order_dict
 from ..models import SourceType
+from ...domain import slot_serve
 
 router = APIRouter(prefix='/dining', tags=['居家与机构供餐'])
 admin = require_roles('admin')
@@ -218,6 +219,7 @@ def my_orders(elder_id:int,menu_date:dt.date,db:Session=Depends(get_db),user:Use
     out=[]
     for o in rows:
         x=_order_dict(o);f=db.get(DiningOrder,o.id)
+        x['serve_at']=slot_serve(o.menu_date,o.meal_type.value).isoformat()
         from ..services.care import CareMeal
         care=db.get(CareMeal,o.id)
         actor=db.get(User,o.submitted_by) if o.submitted_by else None

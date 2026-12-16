@@ -5,6 +5,8 @@ import {offset} from './lib/daily'
 import FamilyAccess from './views/FamilyAccess.vue'
 import './senior.css'
 import AssistantPanel from './views/AssistantPanel.vue'
+import SeniorAssistant from './views/SeniorAssistant.vue'
+import WorkBrief from './views/WorkBrief.vue'
 import DailyNav from './components/DailyNav.vue'
 import Meals from './views/Meals.vue'
 import FeatureIndex from './views/FeatureIndex.vue'
@@ -27,6 +29,14 @@ const data=state
 const person=computed(()=>state.value.people.find((p:any)=>p.id===state.value.id))
 const senior=computed(()=>!!data.value.senior)
 const meals=ref<any>()
+const companion=ref<any>(),extra=ref(localStorage.getItem('senior-extra')==='true')
+const notes=ref<any>({})
+function size(n:number){
+  extra.value=n===2
+  localStorage.setItem('senior-extra',String(extra.value))
+  large.value=n>0
+  localStorage.setItem('daily-large',String(large.value))
+}
 const choosing=ref(false)
 const action=ref('')
 const speed=ref(localStorage.getItem('senior-speed')||'0.9')
@@ -50,6 +60,19 @@ function command(raw:string){
   const text=raw.replace(/[，。？！?!\s]/g,'')
   const s=data.value
   if(!senior.value)return false
+  if(/^(说慢一点|你说慢一点|慢点说)$/.test(text)){speed.value='0.7';voiceSpeed();return true}
+  if(/^(超大字|再大一点)$/.test(text)){size(2);return true}
+  if(/^(我想)?换回标准模式$/.test(text)){if(confirm('切换到标准模式？'))setDisplay('standard');return true}
+  const page=({
+    '回首页':'home','返回首页':'home','打开健康知识':'knowledge','我想看健康视频':'lessons',
+    '查看健康档案':'health','找女儿':'family','查看饮食记录':'records','查看我的三餐':'calendar',
+    '查看消息':'messages','我的':'me','查看明天的安排':'calendar'
+  } as Record<string,string>)[text]
+  if(page){forms.go(page,text.includes('明天')?offset(s.today,1):s.today);return true}
+  if(/^(字太小了|放大字体|字大一点|恢复字号)$/.test(text)){
+    if(large.value!==!text.includes('恢复'))toggle()
+    return true
+  }
   if(/^(这个怎么操作|怎么操作|怎么用)$/.test(text)){
     speak(s.page==='home'?'点早餐、午餐或晚餐查看安排。上下滑动图片可以换一份。点就吃这一份，再核对并提交。':'点击页面上的按钮办理。点左上角返回首页，点我的可以查看全部功能。',{onError:alert})
   }else if(/^(我想让孩子帮忙|家人帮忙|找家人)$/.test(text))forms.go('family')
@@ -64,7 +87,7 @@ function command(raw:string){
   }else return false
   return true
 }
-const assistant=ref<InstanceType<typeof AssistantPanel>>()
+const assistant=ref<{openPanel:()=>void}>()
 const video=ref<VideoData>()
 let forms:ReturnType<typeof import('./accountForms').mountForms>
 function logout(){
@@ -79,6 +102,7 @@ async function open(user:any,registration=''){
   if(mode.value==='personal'){
     const {mountForms}=await import('./accountForms')
     forms=mountForms({user,token:token.value},logout,(s:any)=>{
+      if(state.value.id!==s.id)notes.value={}
       if(state.value.id!==s.id||state.value.page!==s.page){
         video.value=undefined
         window.scrollTo(0,0)
@@ -88,7 +112,7 @@ async function open(user:any,registration=''){
         choosing.value=person.value?.display===null
         if(action.value)nextTick(()=>{meals.value?.command(action.value);action.value=''})
       }
-    },()=>nextTick(()=>assistant.value?.openPanel()))
+    },()=>nextTick(()=>(senior.value?companion:assistant).value?.openPanel()))
     await forms.refresh()
   }else{
     const module=mode.value==='admin'?await import('./management'):mode.value==='supplier'?await import('./supplier'):await import('./nutrition')
@@ -118,7 +142,7 @@ async function auth(){
   }catch(e:any){error.value=e.message}
   finally{busy.value=false}
 }
-function toggle(){large.value=!large.value;localStorage.setItem('daily-large',String(large.value))}
+function toggle(){size(large.value?0:1)}
 function read(){reading.value?stopSpeech():speak(document.querySelector('main')?.innerText||'',{onError:alert})}
 async function reference(item:AssistantCitation){
   if(item.kind==='article')return forms.article(item.id)
@@ -145,13 +169,14 @@ onMounted(()=>{watchSpeaking(v=>reading.value=v);if(token.value)auth()})
       <div><button type="button" :disabled="busy" @click="open(null,'supplier')">机构入驻</button><button type="button" :disabled="busy" @click="open(null,'nutrition')">营养师注册</button></div>
     </form>
   </main>
-  <div v-else :class="{unified:mode==='personal','large-font':large,senior}">
+  <div v-else :class="{unified:mode==='personal','large-font':large,senior,extra:extra&&senior}">
+    <WorkBrief v-if="token&&['admin','nutrition','supplier'].includes(mode)" :role="mode" :token="token"/>
     <header v-if="mode==='personal'" class="daily daybar" :class="{big:large}">
       <div class="bound">
         <button class="wordmark" @click="navigate('首页')"><img src="/art/mark.svg" alt="">膳知</button>
         <nav v-if="senior" class="elderNav" aria-label="长辈导航">
           <button :aria-current="data.page==='home'?'page':undefined" @click="forms.go('home')"><House/>首页</button>
-          <button @click="assistant?.openPanel()"><Bot/>问膳知</button>
+          <button @click="companion?.openPanel()"><Bot/>问膳知</button>
           <button :aria-current="data.page==='me'?'page':undefined" @click="forms.go('me')"><UserRound/>我的</button>
         </nav>
         <DailyNav v-else :active="active" @navigate="navigate"/>
@@ -160,6 +185,7 @@ onMounted(()=>{watchSpeaking(v=>reading.value=v);if(token.value)auth()})
     </header>
     <main :class="{accountMain:mode==='personal'}">
       <template v-if="mode==='personal'">
+        <div id="task-alert" role="status"></div>
         <button v-if="senior&&data.page!=='home'" class="elderBack" @click="forms.go('home')"><ChevronLeft/>返回首页</button>
         <section v-if="choosing&&person&&!data.family&&data.page==='home'" class="chooseMode">
           <h1>您想怎么使用膳知？</h1>
@@ -180,12 +206,20 @@ onMounted(()=>{watchSpeaking(v=>reading.value=v);if(token.value)auth()})
         </div>
         <p v-if="data.failure" role="alert">{{data.failure}} <button @click="forms.refresh()">重试</button> <button @click="logout">退出登录</button></p>
         <template v-else-if="person&&!(choosing&&!data.family&&data.page==='home')">
+          <button class="elderBack" v-if="!senior&&['home','me','family'].includes(data.page)" @click="companion?.openPanel()">
+            <Bot/>{{data.family?'协助'+person.name+' · ':''}}问膳知 AI · 语音与拍照
+          </button>
           <section v-if="data.page==='me'||(data.family&&data.page==='family')" class="accountLinks modeLinks">
             <template v-if="data.family">
               <b>{{person.name}} · {{person.access==='view'?'日常关注':person.access==='manage'?'辅助管理':'代为选餐'}}</b>
               <button v-if="person.access!=='view'" @click="setDisplay(person.display==='senior'?'standard':'senior')">帮{{person.name}}切换到{{person.display==='senior'?'标准':'长辈'}}模式</button>
             </template>
             <template v-else>
+              <label v-if="senior">文字大小
+                <select :value="extra?2:large?1:0" @change="size(Number(($event.target as HTMLSelectElement).value))">
+                  <option value="0">舒适</option><option value="1">大字</option><option value="2">超大字</option>
+                </select>
+              </label>
               <button @click="setDisplay(senior?'standard':'senior')">切换到{{senior?'标准':'长辈'}}模式</button>
               <label>朗读速度 <select v-model="speed" @change="voiceSpeed"><option value="0.7">慢一些</option><option value="0.9">正常</option><option value="1.1">快一些</option></select></label>
               <a href="#/orders">我的订单<ChevronRight/></a><a href="#/calendar">我的三餐<ChevronRight/></a>
@@ -198,7 +232,7 @@ onMounted(()=>{watchSpeaking(v=>reading.value=v);if(token.value)auth()})
             <button v-for="v in data.videos" :key="v.id" class="primary" @click="video=v">{{v.title}} · {{v.duration}} 秒</button>
           </section>
           <Letters v-if="['care','wishes'].includes(data.page)" :key="data.page+data.id" :data="data" :forms="forms"/>
-          <Meals ref="meals" v-if="['home','calendar','menu','recipes','records'].includes(data.page)" :key="[data.page,data.day,data.id,senior,data.serviceHome,data.page==='home'?'':data.askMeal].join('-')" :data="data" :forms="forms" :large="large" :voice-action="command"/>
+          <Meals ref="meals" v-if="['home','calendar','menu','recipes','records'].includes(data.page)" :key="[data.page,data.day,data.id,senior,data.serviceHome,data.page==='home'?'':data.askMeal].join('-')" :data="data" :forms="forms" :large="large" :voice-action="command" :family-first="notes.family_first" @help="companion?.openPanel('help')" @plan="companion?.openPanel('plan')"/>
           <FeatureIndex v-if="data.page==='all'" :key="data.id" :data="data"/>
           <div v-if="['food','well','me','family'].includes(data.page)" class="accountLinks">
             <a href="#/all" v-if="data.page==='me'">全部功能<ChevronRight/></a>
@@ -207,9 +241,11 @@ onMounted(()=>{watchSpeaking(v=>reading.value=v);if(token.value)auth()})
             <a v-for="[path,label] in data.links" :key="path" :href="'#/'+path">{{label}}<ChevronRight/></a>
           </div>
           <VideoPlayer v-if="video" :video="video" @close="video=undefined"/>
-          <AssistantPanel ref="assistant" :key="data.id" :command="senior?command:undefined" :inline-only="senior||(!data.bound && !data.family)"
+          <SeniorAssistant ref="companion" :key="data.id" :data="data" :forms="forms" :meals="meals"
+            :large="large" :extra="senior&&extra" :command="command" @notes="notes=$event" @reference="reference" @toggle="toggle"/>
+          <AssistantPanel v-if="!senior" ref="assistant" :key="data.id" :inline-only="!data.bound && !data.family"
             :ctx="{role:data.family?'family':'elder',resident:data.id,date:data.askDay,meal:data.askMeal}"
-            :account="forms.assistant" :notify="text=>forms.toast(text,false)" :speak="speak" @reference="reference"/>
+            :account="forms.assistant" :full-assistant="text=>companion?.openPanel('question',text)" :notify="text=>forms.toast(text,false)" :speak="speak" @reference="reference"/>
         </template>
       </template>
       <div id="accountBody"></div>
