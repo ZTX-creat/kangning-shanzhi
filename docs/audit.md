@@ -85,7 +85,18 @@
 - 新增 `FamilyAccess.vue` 与三级授权：`view`（日常关注）、`manage`（辅助管理）、`order`（代为选餐）；`PUT /family/scope/{fid}/{pid}` 仅长者本人可调整，服务端 `ensure_person(..., access)` 按级别强制校验；`GET /family/activity/{pid}` 返回家人协助记录；邀请确认时为关联写入所选权限级别；
 - 订餐提交与膳食计划保存增加 `expected_revision`，并发覆盖时返回 409；特殊餐或暂停供餐的订单不可直接退餐，返回 409 并提示联系护理；家庭代订订单返回 `family_name`、`special`、`care_meal`、`hold` 与履约信息；
 - 快速饮食记录允许 `servings=0`（没有吃），摄入与整餐营养分析忽略 0 份条目并标记 `estimated`；
-- 新增 `tests/senior_flow.py`、`tests/senior.mjs`、`tests/meal-deck.mjs` 与 `tests/senior_live.py / senior_live.mjs` 验收脚本；README 增补首次模式选择、长辈模式一餐一屏、问膳知快捷操作、三级授权与消息授权截图，并更新「全部功能」的分组、置顶和搜索截图（截图现共 70 张）。
+- 新增 `tests/senior_flow.py`、`tests/senior.mjs`、`tests/meal-deck.mjs` 与 `tests/senior_live.py / senior_live.mjs` 验收脚本；README 增补首次模式选择、长辈模式一餐一屏、问膳知快捷操作、三级授权与消息授权截图，并更新「全部功能」的分组、置顶和搜索截图（该时点截图共 70 张）。
+
+### 问膳知升级、拍照识别与工作助手（2026-12-16）
+
+- 账号端「问膳知」改为语音优先的全屏入口：点按说话、连续语音、打字、拍照、问答记录、超大字与朗读速度；常用餐食/订单/取餐码/截止时间/金额问法由前端确定性逻辑处理，敏感或含糊语句交回安全链路；
+- 新增生活工具：口味记忆、提醒与买菜清单、提前安排一日/一周三餐、家庭厨房（食材匹配、步骤、连续语音、计时、人数、缺料核对）、请家人/工作人员帮忙与营养师咨询；所有保存和下单动作都需用户确认；
+- 新增 `backend/companion.py` 与账号端伴随接口：口味/任务带 revision 并发保护；照片、咨询、家属协助与工作摘要均有角色/自助权限校验；服务咨询与业务查询不执行隐式写操作；
+- 图片识别支持 Windows 系统 OCR、可选的本地 CLIP 食材候选模型和可选的 OpenAI 兼容外部服务；结果仅为候选食材或文字，不判断过敏原、质地或营养，照片不写入业务库；本地模型权重因体积限制不随仓库分发，见 `models/README.md`；
+- `backend/meal_alerts.py` 在服务运行期间检查任务、供餐与选餐截止时间；Windows 桌面提醒只对本机本人账号主动开启后生效；
+- 管理员、供餐机构、营养师工作台增加「问膳知 AI」工作助手：先读取权限范围内的实时统计，再按问题生成建议；营养师端可查看并回复服务咨询；
+- 提前安排三餐逐餐提交，并在提交前校验 `expected_cents` 与 `expected_institution`；订餐、计划、记录增加冲突保护，订单列表返回 `serve_at`，实际记录 `create_only` 防止覆盖；口述与图片估算备注在营养分析中标为 `estimated`；
+- 新增 `tests/assistant_intents.mjs`，并扩展 `tests/senior.mjs`、`tests/senior_flow.py`、`tests/senior_live.mjs`；README 截图增至 79 张，新增问膳知工具与三类工作助手展示。
 
 ### 测试
 
@@ -96,14 +107,16 @@
 - 账号端人工脚本 `tests/account.mjs`、`tests/care.mjs`、`tests/shanzhi.mjs` 依赖本地独立测试库和账号清单文件，本次未纳入一键复验。
 - 2026-12-16 本地复验：后端 65 个单元测试仍全部通过；`npm run check` 零错误；Vite 构建成功；`tests/senior_flow.py` 在演示库副本通过，覆盖三级家属授权、模式设置、并发订餐与营养师分析；`tests/senior.mjs` 与 `tests/meal-deck.mjs` 在 320 / 390 / 1280 宽度通过，覆盖语音按钮、无横向溢出、换菜、换一份、订单提交前核对与家人代订流程。
 - 2026-12-16 截图：在隔离演示库副本与最新构建上生成长辈模式、首次模式选择、家人分级授权、消息授权和更新后的全部功能截图；未修改仓库中的 `data/` 与 `.env`。
+- 2026-12-16 问膳知升级复验：`npm run check` 零错误，Vite 构建成功；后端 65 个单元测试通过（两个对 21:00 后早餐截止时间敏感的测试改为固定白天时钟，避免仅因本机时间导致 CI 失败）；`tests/assistant_intents.mjs` 的 576 种问法与 6 类敏感/含糊语句通过；`tests/senior.mjs` 与 `tests/meal-deck.mjs` 在 320 / 390 / 1280 宽度通过；`tests/senior_flow.py` 通过，覆盖助手偏好/并发保护、提醒计算、家庭协助、服务咨询、价格变化与营养分析；本地图片接口对测试菜品图返回候选「西兰花」，照片未写入业务库。
 
 ## 演示与生产的差距
 
-- 所有数据/照片/视频为示例；账号、授权、订单与审核是本地演示数据库实现，没有真实消息、医疗设备、库存系统或临床验证；
+- 所有数据/照片/视频为示例；账号、授权、订单与审核是本地演示数据库实现，没有真实短信/微信推送、医疗设备、库存系统或临床验证；
 - 视频是本地分镜，不是权威视频；生产可替换 `video.url`；
 - 演示角色切换不是认证；账号端为本地 JWT + SQLite，默认密钥和演示密码必须替换；审核日志是本地 SQLite，不是不可篡改审计；
 - 注册审核、家属授权、机构绑定、支付/配送与取餐核验均为演示流程，未接入真实支付、配送、短信或实名核验；
 - 营养值、嘌呤、GI、钾磷、过敏原、清真/素食判断均为估算，必须由机构逐项复核；
+- 本地食材识别模型权重未入库，需自行提供；拍照识别只作候选提示，不能作为营养、过敏原或临床判断；
 - 生产上线清单见 `docs/clinical-boundaries.md`。
 
 ## 复现
@@ -113,6 +126,7 @@ npm run check
 npm run build
 python -B -m unittest discover -s tests -p "test_*.py" -v
 node tests/browser.mjs
+node tests/assistant_intents.mjs
 
 # 长辈模式 / 一餐一屏（需要先构建 dist）
 node tests/senior.mjs dist

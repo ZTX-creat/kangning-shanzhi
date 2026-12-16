@@ -13,6 +13,8 @@ AI 只做四件事：
 
 **AI 不决定安全，不直接下单，不修改医嘱/档案，不提供用药建议。**
 
+以下第 2–8 节描述演示外壳与共用的安全问答内核；账号端在 2026-12-16 新增的语音优先入口与工具见第 9 节。
+
 ## 2. 角色
 
 | 角色 | AI 对话 | 私密关怀留言 |
@@ -134,6 +136,32 @@ python -m uvicorn backend.app:app --port 8070
 ## 8. 已知边界
 
 - 当前为单轮检索增强 + 多轮历史，不启用模型自由工具调用/联网；
-- 不提供图片营养分析（后续可加，但只做估算）；
+- 图片入口只提供候选食材或文字，不做营养、过敏原或质地判断；图片结果必须由本人核对；
 - 不提供流式输出（当前为请求-响应；后续可加 SSE）；
 - 不替代营养师/护理/医生；所有演示内容需机构复核。
+
+## 9. 账号端问膳知与工作助手（2026-12-16）
+
+账号模式（`SHANZHI_ACCOUNT_PORTAL=1`）的「问膳知」升级为语音优先的账号端助手：`SeniorAssistant.vue` 提供点按说话、连续语音、打字、拍照和问答记录入口；`AssistantTools.vue` 与 `MealPlanner.vue` 承载生活工具，`WorkBrief.vue` 在管理员、供餐机构、营养师工作台提供工作助手；后端接口位于 `backend/companion.py`，账号模式由 `/api/account/companion/*` 暴露。
+
+- **餐食与订单**：按自然语言查询某天某餐是否订好、金额、截止时间、取餐码、制作/配送状态；口述「米饭吃了一半、汤没喝」可生成逐项份数草稿，再由本人确认保存。换菜/撤销换菜只修改草稿，提交仍走原有安全与价格校验；
+- **生活工具**：口味记忆（只保存日常口味，拒绝过敏/禁忌/医嘱内容）、提醒与买菜清单、提前安排一日或一周三餐（逐餐提交并核对价格/机构/日期）、家庭厨房（按现有食材匹配菜谱、步骤播报、计时、人数与缺料提示）、请家人/工作人员帮忙和营养师咨询；
+- **餐次提醒**：`backend/meal_alerts.py` 在服务运行期间检查任务、餐前与选餐截止时间；Windows 桌面提醒只允许本人在运行服务的 Windows 本机开通，不发送短信/微信；
+- **拍照识别**：照片经浏览器压缩后提交，`POST /api/account/companion/photo/{person}` 只返回候选食材或文字，不写业务库；食材候选可由本地 ONNX 模型或配置的外部 `VISION_*` 服务完成，标签/菜单/通知文字使用 Windows 系统 OCR；
+- **工作助手**：管理员、供餐机构、营养师读取角色范围内的实时统计；只有输入问题并点击“生成建议”时才把统计与问题提交给 DeepSeek。营养师还可以查看并回复授权用户的服务咨询；
+- **普通生活问题**：账号端 `/api/account/ask` 可回答不含医疗/餐食判断的普通生活问题，与餐食安全上下文分开记录，不进入菜单安全推理。
+
+账号端伴随接口（均需登录，按本人/家属授权/营养师授权范围校验）：
+
+| 接口 | 用途 |
+| --- | --- |
+| `GET/PUT /api/account/companion/notes/{person}` | 口味记忆、任务/提醒与桌面提醒设置，带 `revision` 并发保护 |
+| `POST /api/account/companion/photo/{person}` | 上传压缩照片，返回候选食材或文字 |
+| `GET/POST /api/account/companion/requests/{person}` | 查询可咨询营养师并提交咨询 |
+| `GET /api/account/companion/inbox`、`PUT /api/account/companion/inbox/{rid}` | 营养师咨询收件箱与回复 |
+| `GET/PUT /api/account/companion/family/{person}[/{mid}]` | 本人/家属的用餐协助记录与回复 |
+| `POST /api/account/companion/brief` | 管理员/供餐机构/营养师工作摘要与可选 DeepSeek 建议 |
+
+本地食材模型的文件名、大小、SHA-256 和导入方式见 [models/README.md](../models/README.md)；模型权重不随仓库提交。账号端尚未接入任何自动下单、自动修改医嘱或自动审核动作；所有确认按钮仍由本人或获授权角色点击。
+
+验收脚本：`tests/assistant_intents.mjs`（576 种餐食问法与敏感/含糊语句拦截）、`tests/senior.mjs` 与 `tests/meal-deck.mjs`（浏览器交互与无溢出）、`tests/senior_flow.py`（偏好/提醒/咨询/价格与并发边界）。

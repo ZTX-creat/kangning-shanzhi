@@ -219,7 +219,19 @@ AI 回答不替用户下单、不修改医嘱/档案；急症、用药、提示�
 | 邀请与同意 | `PUT /family/invitations/{id}` 接受 `{approve, level}`；同意时若尚无关联，建立 `FamilyLink` 并将所选 `level` 写入 `FamilyScope`；`GET /family/messages` 返回 `can_decide`，本人可拒绝或忽略 |
 | 并发校验 | `POST /dining/orders/{elder_id}` 与 `PUT /personal/plans/{profile_id}` 接受 `expected_revision`；当前 revision 来自订单 `revision`（`submitted_at`）或计划 `revision`（`updated_at`），不一致返回 `409`；餐饮写入使用数据库锁串行提交 |
 | 退餐边界 | 特殊餐或暂停供餐（`hold`）的订单不可直接取消，返回 `409` 并提示联系护理；`GET /dining/orders/{elder_id}` 返回 `family_name`、`special`、`care_meal`、`hold` 与履约信息 |
-| 快速记录 | 饮食记录条目允许 `servings=0`（没有吃）；摄入与营养分析忽略 0 份条目；`analysis` 中被快速估算的实际饮食行会标记 `estimated=true` |
+| 快速记录 | 饮食记录条目允许 `servings=0`（没有吃）；摄入与营养分析忽略 0 份条目；`analysis` 中备注以「快速估算」「按口述估算」「图片或手动输入」开头的实际饮食行会标记 `estimated=true` |
+
+### 问膳知工具、工作助手与价格校验（2026-12-16）
+
+| 能力 | 接口 / 规则 |
+| --- | --- |
+| 账号端问答 | `POST /api/account/ask` 对普通生活问题返回独立 `topic=life` 回答，不与餐食安全上下文混用；含餐食/健康/订餐词的问题仍走原安全上下文，存在待核实健康说明时仍可被拦截 |
+| 口味与任务 | `GET/PUT /api/account/companion/notes/{person}`：`enabled`、`preferences`、`temporary`、`until`、`family_first`、`desktop`、`tasks`；保存带 `revision`，旧 revision 返回 409；口味字段拒绝过敏/禁忌/医嘱等词；桌面提醒仅本人、Windows 且本机请求可开启 |
+| 拍照识别 | `POST /api/account/companion/photo/{person}`，`kind` 为 `food | label | menu | notice`，`image` 为压缩 JPEG 的 base64，`local` 选择本机或外部识别；本地食材需要 `models/` 模型（不随仓库）；返回文字，不写业务库；模型/OCR 不可用返回 503 |
+| 营养师咨询与协助 | `GET/POST /api/account/companion/requests/{person}`（`POST` 需要 `manage` 权限）、`GET /api/account/companion/inbox`（营养师授权范围）、`PUT /api/account/companion/inbox/{rid}`（已有回复返回 409）、`GET/PUT /api/account/companion/family/{person}[/{mid}]`（用餐协助记录） |
+| 工作助手 | `POST /api/account/companion/brief`，`role` 为 `admin | supplier | nutrition`，可选 `profile`、`day`、`question`；先返回当前权限范围的实时统计 `facts`，有 `question` 时才调用 DeepSeek 生成只基于统计的建议，不执行写操作 |
+| 订单金额与机构校验 | `POST /dining/orders/{elder_id}` 新增 `expected_cents` 与 `expected_institution`；与当前菜品总价或供餐机构不一致时返回 409；`GET /dining/orders/{elder_id}` 增加 `serve_at` |
+| 记录防覆盖 | `PUT /personal/records/{profile_id}` 新增 `create_only`；已有同餐记录时返回 409，原记录保留；页面按餐次查询后再保存 |
 
 ## 餐次与截止
 

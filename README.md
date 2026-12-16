@@ -13,12 +13,12 @@ v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际�
 
 | 入口 | 核心能力 |
 | --- | --- |
-| 个人端（长者 / 家属） | 首次进入选择标准 / 长辈模式；长辈模式支持一餐一屏大图选餐、图片换菜、换一份、语音听读与语音换菜、一步步选菜、问膳知快捷操作；居家 / 院内首页与简洁首页、自动定位下一可订日；三餐计划与实际饮食记录；院内选餐的推荐理由与「只看推荐」筛选；菜谱与菜谱详情；健康知识、小课堂；家人协助与三级授权（日常关注 / 辅助管理 / 代为选餐）、家人协助记录与消息授权；送餐 / 社区助餐与取餐码；关怀留言与心愿；问膳知 AI；营养师服务与机构绑定；可分组、置顶、搜索和语音查找的全部功能入口 |
-| 养老院 / 供餐机构端 | 机构入驻申请；菜品、每日菜单、订单与供餐统计；养老院另有高级护理与特殊配餐、特殊餐双标签、未选餐与配餐核对、住户心愿回复、营养师关联 |
-| 营养师端 | 营养师注册；服务用户授权；健康补充审核；菜品信息核对；菜单适配评估（整餐营养分析与每日目标对照）；知识与小课堂 |
-| 管理端 | 平台概览；账号与角色；营养师资质与机构入驻审核；机构管理与绑定申请；分类、内容治理与操作日志 |
+| 个人端（长者 / 家属） | 首次进入选择标准 / 长辈模式；长辈模式支持一餐一屏大图选餐、图片换菜、换一份、语音听读、一步步选菜、超大字与快捷问膳知；居家 / 院内首页与简洁首页、自动定位下一可订日；三餐计划与实际饮食记录；院内选餐的推荐理由与「只看推荐」筛选；菜谱与菜谱详情；健康知识、小课堂；家人协助与三级授权（日常关注 / 辅助管理 / 代为选餐）、家人协助记录与消息授权；送餐 / 社区助餐与取餐码；关怀留言与心愿；问膳知支持语音 / 打字 / 拍照，可查餐价与截止时间、换菜、记饮食、口味记忆、提醒与买菜清单、提前安排多餐、家庭厨房、请家人和营养师帮助；营养师服务与机构绑定；可分组、置顶、搜索和语音查找的全部功能入口 |
+| 养老院 / 供餐机构端 | 机构入驻申请；菜品、每日菜单、订单与供餐统计；养老院另有高级护理与特殊配餐、特殊餐双标签、未选餐与配餐核对、住户心愿回复、营养师关联；工作台提供「问膳知 AI」供餐安排助手 |
+| 营养师端 | 营养师注册；服务用户授权；健康补充审核；菜品信息核对；菜单适配评估（整餐营养分析与每日目标对照）；知识与小课堂；「问膳知 AI」工作助手（工作摘要、服务咨询收件箱与回复） |
+| 管理端 | 平台概览；账号与角色；营养师资质与机构入驻审核；机构管理与绑定申请；分类、内容治理与操作日志；「问膳知 AI」平台运营助手 |
 
-> 长者首次登录先选择「长辈模式 · 大图选餐」或「标准模式 · 完整首页」，之后可在「我的」切换；家人授权分为日常关注、辅助管理、代为选餐三级，本人在「消息与授权」确认权限级别并可随时调整。
+> 长者首次登录先选择「长辈模式 · 大图选餐」或「标准模式 · 完整首页」，之后可在「我的」切换；家人授权分为日常关注、辅助管理、代为选餐三级，本人在「消息与授权」确认权限级别并可随时调整。个人端「问膳知」支持语音、打字与拍照；照片结果只提供候选食材或文字，过敏原、质地与治疗饮食仍由安全规则判定并由本人核对。
 
 演示角色切换入口（`SHANZHI_ACCOUNT_PORTAL=0`）保留六个角色工作台：
 
@@ -33,7 +33,7 @@ v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际�
 
 ## 功能展示
 
-> 以下 70 张截图来自本地演示环境；姓名、订单与业务数据均为虚构示例。
+> 以下 79 张截图来自本地演示环境；姓名、订单与业务数据均为虚构示例。
 
 ### 账号入口与个人端
 
@@ -49,9 +49,9 @@ v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际�
 | --- | --- |
 | ![首次进入选择使用方式](docs/screenshots/account-mode-choose.png) | ![长辈模式一餐一屏选餐](docs/screenshots/account-senior-home.png) |
 
-| 长辈模式 · 问膳知快捷操作 | 家属协助视图 · 手机 |
+| 长辈模式 · 问膳知语音与拍照 | 家属协助视图 · 手机 |
 | --- | --- |
-| ![长辈模式问膳知快捷操作](docs/screenshots/account-senior-assistant.png) | ![家属协助视图](docs/screenshots/account-assist-mobile.png) |
+| ![长辈模式问膳知语音与拍照](docs/screenshots/account-senior-assistant.png) | ![家属协助视图](docs/screenshots/account-assist-mobile.png) |
 
 | 家人能帮我做什么 · 三级授权 | 消息与授权 · 确认家人权限 |
 | --- | --- |
@@ -100,6 +100,22 @@ v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际�
 | 全部功能 · 搜索「订餐」 |
 | --- |
 | ![全部功能搜索](docs/screenshots/account-all-search.png) |
+
+### 问膳知 · 语音与生活工具
+
+> 账号端「问膳知」采用语音优先入口，也支持打字、连续语音和拍照；工具覆盖口味记忆、提醒与买菜清单、提前安排多餐、家庭厨房、请人帮忙和营养师咨询。照片识别只给出候选食材或文字，需本人核对，不替代过敏原、质地或营养判断；本地识别模型文件说明见 [models/README.md](models/README.md)。
+
+| 问膳知 · 工具入口 | 问膳知 · 拍照识别食材 |
+| --- | --- |
+| ![问膳知工具入口](docs/screenshots/account-assistant-tools.png) | ![问膳知拍照识别食材](docs/screenshots/account-assistant-photo.png) |
+
+| 问膳知 · 记住口味 | 问膳知 · 提醒与买菜清单 |
+| --- | --- |
+| ![问膳知口味记忆](docs/screenshots/account-assistant-memory.png) | ![问膳知提醒与买菜清单](docs/screenshots/account-assistant-tasks.png) |
+
+| 问膳知 · 提前安排三餐 | 问膳知 · 家庭厨房 |
+| --- | --- |
+| ![问膳知提前安排三餐](docs/screenshots/account-meal-planner.png) | ![问膳知家庭厨房](docs/screenshots/account-assistant-kitchen.png) |
 
 ### 养老院 / 供餐机构端
 
@@ -158,6 +174,18 @@ v2.0.0 起默认入口为账号登录：个人用户安排三餐、记录实际�
 | 内容审核与违规处理 | 操作日志 |
 | --- | --- |
 | ![内容审核与违规处理](docs/screenshots/admin-content.png) | ![操作日志](docs/screenshots/admin-logs.png) |
+
+### 问膳知 · 工作助手（供餐机构 / 营养师 / 管理员）
+
+> 三个工作台右上角的「问膳知 AI」入口会先读取当前日期、授权服务对象与实时统计，再生成工作摘要；管理员、供餐机构可继续生成工作建议，营养师还可在此查看并回复服务咨询。
+
+| 供餐机构 · 供餐安排 | 营养师 · 营养工作与咨询 |
+| --- | --- |
+| ![供餐机构工作助手](docs/screenshots/supplier-assistant.png) | ![营养师工作助手](docs/screenshots/nutrition-assistant.png) |
+
+| 管理员 · 平台运营 |
+| --- |
+| ![管理员工作助手](docs/screenshots/admin-assistant.png) |
 
 ### 院内六角色演示模式（`SHANZHI_ACCOUNT_PORTAL=0`）
 
@@ -228,6 +256,12 @@ notepad .env
 
 或 `setx DEEPSEEK_API_KEY "sk-..."` 后重启。没有 Key 时自动进入确定性演示模式，菜单/安全/知识查询仍可使用；Key 只放服务端 `.env`/环境变量，不写入仓库或前端。详见 [docs/assistant.md](docs/assistant.md)。
 
+### 图片识别与提醒
+
+账号端「问膳知」的拍照入口有三条路径：Windows 本机系统 OCR（食品标签、菜单、通知等文字，不需要大模型）；本地食材候选模型（将 `models/food-clip.onnx` 与 `models/tokenizer.json` 放入本地后可用；模型文件较大，不随仓库分发，见 [models/README.md](models/README.md)）；或在 `.env` 配置 `VISION_BASE_URL` / `VISION_API_KEY` / `VISION_MODEL` 使用 OpenAI 兼容的外部图片识别服务（HTTPS）。照片只在本次识别时使用，不写入业务数据库；识别结果必须由本人核对，不能替代过敏原、质地或营养判断。
+
+提醒功能读取账号库中的口味记忆与任务清单，页面打开时可显示；开启 Windows 桌面提醒后，服务运行期间即使关闭网页也可由本机通知提醒，仅供本人在运行服务的 Windows 本机使用，不发送短信、微信或电话。
+
 ### 运行参数
 
 | 环境变量 | 默认值 | 说明 |
@@ -236,8 +270,9 @@ notepad .env
 | `SHANZHI_ACCOUNT_PORTAL` | `1` | `1` 为账号登录入口；`0` 为六角色演示外壳（旧版 `/api/state`、`/api/daily` 等接口只在 `0` 下开放） |
 | `YISHAN_JWT_SECRET` | 本地演示默认值 | JWT 签名密钥；非本地演示必须替换，默认值见 `backend/accounts/config.py` |
 | `DEEPSEEK_API_KEY` / `DEEPSEEK_BASE_URL` / `DEEPSEEK_MODEL` | 空 / `https://api.deepseek.com` / `deepseek-chat` | AI 助手，详见 [docs/assistant.md](docs/assistant.md) |
+| `VISION_BASE_URL` / `VISION_API_KEY` / `VISION_MODEL` | 空 | 可选的 OpenAI 兼容图片识别服务；用户明确选择“外部识别”后才发送压缩后的照片 |
 
-`DEEPSEEK_*` 可由 `.env` 读取；`KANGNING_DB`、`SHANZHI_ACCOUNT_PORTAL`、`YISHAN_JWT_SECRET` 从进程环境变量读取（`start.ps1` 会设置 `KANGNING_DB`）。如果本机存在旧原型数据库 `yishan/var/yishan.db`，账号模式首次启动会先备份到 `data/backups/` 再合并旧库；旧原型目录不入库。
+`DEEPSEEK_*` 与 `VISION_*` 可由 `.env` 读取；`KANGNING_DB`、`SHANZHI_ACCOUNT_PORTAL`、`YISHAN_JWT_SECRET` 从进程环境变量读取（`start.ps1` 会设置 `KANGNING_DB`）。如果本机存在旧原型数据库 `yishan/var/yishan.db`，账号模式首次启动会先备份到 `data/backups/` 再合并旧库；旧原型目录不入库。
 
 > Windows 提示“在此系统上禁止运行脚本”时，这是 PowerShell 执行策略限制，不是项目错误。请使用 `start.cmd`（推荐，双击或 `cmd /c start.cmd`），或执行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\start.ps1`。`npm.ps1` 同样受该策略影响，构建时请使用 `npm.cmd run build`。
 >
@@ -276,6 +311,7 @@ npm run dev
 2. 用 `admin / admin123` 登录：审核机构入驻与营养师注册申请，查看机构、绑定申请、内容治理与操作日志。
 3. 登录页可自助注册供餐机构 / 营养师账号；演示数据与角色权限均为虚构示例和本地演示实现。
 4. 「全部功能」支持分组、置顶、按关键词与语音查找；院内选餐可点「只看推荐」查看推荐理由；绑定养老院的首页会自动展示下一可订餐日的院内推荐；营养师端「菜单适配评估」会汇总实际饮食、订餐和计划的整餐营养，并与每日目标对照。
+5. 个人端「问膳知」支持点按说话、连续语音、打字和拍照；「更多问题」进入口味记忆、提醒与买菜清单、家庭厨房、提前安排三餐、请人帮忙和营养师咨询。供餐机构、营养师和管理员工作台右上角提供「问膳知 AI」工作助手，营养师可在其中回复服务咨询。照片识别只提供候选食材或文字，需本人核对；本地模型说明见 [models/README.md](models/README.md)。
 
 ### 演示角色切换模式（`SHANZHI_ACCOUNT_PORTAL=0`）
 
@@ -332,6 +368,10 @@ backend/
   content_service.py 角色化内容状态、收藏/历史/推送、审核
   web_import.py     官方域名白名单、HTTPS 抓取、摘要/摘录草稿、防 SSRF
   assistant.py      DeepSeek 网关、角色化上下文、安全前置/后置、AI 历史
+  companion.py      账号端问膳知工具：口味记忆、提醒、照片识别、咨询与工作摘要
+  meal_alerts.py    任务、供餐和选餐截止的本机定时检查与通知
+  food_photo.py     本地食材候选模型加载与校验
+  photo_reader.py / ReadPhoto.cs  Windows 本机文字识别（WinRT OCR）
   care_messages.py  私密关怀留言与未读状态
   audit.py         院区安全候选集审计（写入实验报告）
   experiment.py    Food.com ALS/BPR/NCF/ItemCF/UserCF/Popular 评测
@@ -347,10 +387,12 @@ src/
   senior.css       长辈模式大字号、底部导航与触控样式
   management.js / nutrition.js / supplier.js  管理端 / 营养师端 / 机构端
   App.vue          六角色演示外壳（`SHANZHI_ACCOUNT_PORTAL=0`）
-  views/           Personal / Daily / Meals / MealDeck / FamilyAccess / Letters / HealthHub / Assistant / Care /
-                   Kitchen / Governance / ContentStudio / FeatureIndex 等
+  views/           Personal / Daily / Meals / MealDeck / FamilyAccess / SeniorAssistant / AssistantTools /
+                   MealPlanner / WorkBrief / Letters / HealthHub / Assistant / Care / Kitchen / Governance 等
   components/      DailyNav、DishCard、TrayPanel、SupplyDesk、Sheet、VideoPlayer、TrendChart
-  lib/             API、格式化、语音、daily 数据类型
+  lib/             API、格式化、语音、daily 数据类型、问膳知意图（mealQuestions / companionDay）
+models/
+  README.md        本地食材识别模型的文件名、大小、SHA-256 校验与未入库说明
 docs/
   user-v2.0-plan.md  用户端 v2.0 改版方案
   demo-accounts.md  本地演示账号与跨角色演示说明
@@ -358,7 +400,7 @@ docs/
   photos.md        菜品图片来源与新增菜品图片复用说明
   contract.md      API/状态契约
   content.md       知识/菜谱/收藏/内容治理与角色可见性
-  assistant.md     AI 助手的 DeepSeek 配置、上下文、安全边界、API 与测试
+  assistant.md     问膳知、DeepSeek 配置、账号端工具、安全边界、API 与测试
   clinical-boundaries.md  临床边界与上线清单
   references.md    参考的高星开源项目与采用边界
   screenshots/     各角色主要功能截图（见上方“功能展示”）
@@ -375,8 +417,9 @@ tests/
   browser.mjs      演示外壳的 Playwright 验收
   account.mjs / care.mjs / shanzhi.mjs  账号端人工验收脚本（需本地账号清单）
   meal-flow.mjs    推荐理由、整餐营养分析与订单履约端到端验收（需本地账号清单）
-  senior.mjs / meal-deck.mjs  长辈模式与一餐一屏选餐的 Playwright 验收
-  senior_flow.py   三级家属权限、模式设置与并发订餐验收
+  assistant_intents.mjs  问膳知常见餐食问法与敏感语句拦截验收
+  senior.mjs / meal-deck.mjs  长辈模式、问膳知工具与一餐一屏选餐的 Playwright 验收
+  senior_flow.py   三级家属授权、问膳知偏好/提醒、家属协助与并发订餐验收
   senior_live.py / senior_live.mjs  长辈模式在线流程验收（临时演示库 + 浏览器）
 ```
 
@@ -388,6 +431,7 @@ npm run build
 $env:TEMP = "$PWD\.tmp"; $env:TMP = "$PWD\.tmp"
 python -B -m unittest discover -s tests -p "test_*.py" -v
 node tests/browser.mjs
+node tests/assistant_intents.mjs
 ```
 
 浏览器测试使用本机 Chrome/Edge、Playwright 和独立临时数据库；需要可写临时目录。若在受限沙箱中运行，需允许 Playwright 启动浏览器子进程。
@@ -398,14 +442,14 @@ node tests/browser.mjs
 node tests/senior.mjs dist
 node tests/meal-deck.mjs dist
 
-# 三级家属权限、模式设置与并发订餐（在演示库副本上运行）
+# 三级家属授权、问膳知偏好/提醒与并发订餐（在演示库副本上运行）
 $env:PYTHONPATH = "$PWD"
 python -B tests/senior_flow.py data\kangning.sqlite3
 ```
 
-对应的 npm 脚本为 `npm run test:api` 与 `npm run test:ui`。账号端的 `tests/account.mjs`、`tests/care.mjs`、`tests/shanzhi.mjs` 是针对独立测试库（默认 `http://127.0.0.1:8197`）的人工脚本，需要传入本地账号清单文件（不入库）并自行启动服务；`node tests/browser.mjs` 会自动使用隔离数据库并覆盖演示入口流程。
+`node tests/assistant_intents.mjs` 不依赖浏览器，覆盖 576 种查三餐、金额、截止时间、取餐码、口述饮食问法与敏感/含糊语句拦截；`tests/senior.mjs` 与 `tests/meal-deck.mjs` 不启动后端，而是对最新构建的页面做 320 / 390 / 1280 宽度的交互与无溢出验收，覆盖问膳知语音、拍照、提醒、口味记忆、提前安排三餐、家庭厨房等交互。`tests/senior_flow.py` 直接复制演示库到临时目录，校验助手偏好、提醒计算、家属协助、服务咨询、价格变化和并发订餐。`tests/senior_live.py` 与 `tests/senior_live.mjs` 可进一步用临时演示库启动服务验证在线流程：例如 `python -B tests/senior_live.py data\kangning.sqlite3 node`，运行前需确保 `dist` 是最新构建。
 
-`tests/senior.mjs` 与 `tests/meal-deck.mjs` 不启动后端，而是对最新构建的页面做 320 / 390 / 1280 宽度的交互与无溢出验收；`tests/senior_flow.py` 直接复制演示库到临时目录，不修改原库。`tests/senior_live.py` 与 `tests/senior_live.mjs` 可进一步用临时演示库启动服务验证在线流程：例如 `python -B tests/senior_live.py data\kangning.sqlite3 node`，运行前需确保 `dist` 是最新构建。
+对应的 npm 脚本为 `npm run test:api` 与 `npm run test:ui`。账号端的 `tests/account.mjs`、`tests/care.mjs`、`tests/shanzhi.mjs` 是针对独立测试库（默认 `http://127.0.0.1:8197`）的人工脚本，需要传入本地账号清单文件（不入库）并自行启动服务；`node tests/browser.mjs` 会自动使用隔离数据库并覆盖演示入口流程。
 
 账号端新增的 `tests/meal-flow.mjs` 同样使用独立测试库（默认 `http://127.0.0.1:8197`）和本地账号清单，清单需要包含 `养老院用户`、`康宁颐养院`、`陈营养师` 三类标签；它覆盖健康补充审核、推荐理由、订餐与履约、整餐营养分析、实际饮食记录以及「全部功能」搜索和「只看推荐」界面。运行前需要已补齐未来菜单的演示数据。
 
@@ -431,11 +475,14 @@ Food.com 数据不随仓库分发；只需准备 `RAW_interactions.csv`、`RAW_r
 
 - 菜品照片来自 Wikimedia Commons / HowToCook 等开放素材；新增菜品使用同类照片的派生裁切图，详见 `docs/photos.md`。
 - 营养值、质地等级、疾病饮食分类、过敏原、清真/素食约束均为演示估算；**不能作为临床处方**。
-- 账号、JWT、机构/家属授权、订单与审核是本地演示实现，默认 JWT 密钥与演示密码必须替换；没有真实消息推送、医疗设备或生产级审计；演示角色切换仅用于演示。
-- 仓库不包含 `data/`、`.env`、`dist/`、`.tmp/`、`yishan/`、`codex006/` 等本地数据与工作产物；克隆后由种子数据初始化。
+- 账号、JWT、机构/家属授权、订单与审核是本地演示实现，默认 JWT 密钥与演示密码必须替换；没有真实短信/微信推送、医疗设备或生产级审计；演示角色切换仅用于演示。
+- 仓库不包含 `data/`、`.env`、`dist/`、`.tmp/`、`models/` 中的模型权重、`yishan/`、`codex006/` 等本地数据与工作产物；克隆后由种子数据初始化。`models/README.md` 记录可选本地食材模型的文件名与校验值。
 - 小课堂为本地分镜演示，默认不依赖外网视频；生产可替换为权威存量视频或院内实拍，并沿用同一触发元数据。
 - 健康知识与菜谱为演示科普/做法示意；只展示已审核且未过期内容，来源、审核人和有效期可在管理端查看。**不提供药品速查、条码扫描或用药建议。**
 - AI 只根据服务端给定的档案/菜单/安全/已审核内容回答，不自由联网、不自由调用工具、不替用户下单或改医嘱；模型输出会经过过敏原/排除菜品/用药/空回答后置检查。
+- 「问膳知」拍照识别只输出候选食材或文字，不给出过敏原、质地或营养结论；结果需用户核对后才会进入后续操作。本地食材模型权重不入库，未安装时会提示手动输入；可由本人明确选择配置的外部图片识别服务处理。照片不写入业务数据库。
+- 口味记忆、任务、买菜清单、提醒与服务咨询保存在账号库；Windows 桌面提醒仅在本人账号、运行服务的 Windows 本机且主动开启后生效，不发送短信、微信或电话。
+- 工作助手只读取当前账号权限范围内的实时统计；只有用户输入问题并点击“生成建议”时才将统计与问题提交给 DeepSeek，请勿填写个人资料。
 - 官方链接导入只抓取摘要/短摘录和原文链接，不复制全文；只允许白名单官方域名，导入后一律进入待审核草稿，审核前老人不可见。
 - 如果官方链接提示“解析到非公网地址”，是本机 DNS/加速器把域名映射到保留地址；请换正常网络/可信 DNS 重试，不要关闭 SSRF 校验。
 - 上线前必须由营养师、护理、配餐、感染控制和法务逐项复核，并完成真实身份认证、数据治理、临床验证、过敏原交叉污染控制和应急流程。
@@ -459,6 +506,7 @@ Food.com 数据不随仓库分发；只需准备 `RAW_interactions.csv`、`RAW_r
 - **v1.3.0 / v1.2.0 / v1.1.0**：官方健康内容受控导入、DeepSeek AI 助手与私密关怀留言、健康知识/菜谱库/内容治理。
 - **2026-12-15**：居家首页增加「简洁首页」切换、院内推荐自动定位下一可订日、推荐理由与「只看推荐」筛选；「全部功能」支持分组搜索；营养师端增加整餐营养分析与每日目标对照；新增 `demo_week` 演示数据刷新脚本和 `meal-flow.mjs` 端到端验收；README 补充各角色主要功能截图。
 - **2026-12-16**：新增首次进入的标准 / 长辈模式选择与长辈模式（一餐一屏大图选餐、图片换菜、换一份、语音听读与语音换菜、一步步选菜、问膳知快捷操作与快捷记录）；「全部功能」支持置顶与语音查找；家人授权增加日常关注 / 辅助管理 / 代为选餐三级和协助记录，并可在确认申请时选择权限；订餐与计划增加预期版本并发校验，特殊餐或暂停供餐订单不可直接退餐，快速记录支持「没有吃」并在营养分析中排除；新增 `senior_flow.py`、`senior.mjs`、`meal-deck.mjs` 等验收脚本，README 补充相关截图。
+- **2026-12-16 · 问膳知升级**：账号端「问膳知」改为语音优先的全屏助手，新增连续语音、打字与拍照、查餐价/截止时间、换菜、口述记饮食、口味记忆、提醒与买菜清单、提前安排多餐、家庭厨房、请家人与营养师咨询、超大字与朗读控制；支持普通生活问题且与餐食安全上下文隔离。管理员、供餐机构、营养师工作台增加实时统计与建议的「问膳知 AI」工作助手，营养师可回复服务咨询；订餐提交增加价格与机构预期校验、自动核对最新订单与选项；新增 `assistant_intents.mjs` 等验收。
 - 基线版本存在实验模型覆盖不足、测试临时目录权限失败、长者端缺少搜索三档/视频/配额、护理与配餐协同流程缺失等问题。本版本已补齐上述能力；详细变更和验证结果见 `docs/audit.md`。
 
 ## 许可证与致谢
