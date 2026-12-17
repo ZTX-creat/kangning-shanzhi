@@ -82,6 +82,10 @@ export async function lookup(raw,s,read,current){
     .replace(/我订的什么|订了啥/g,'订了什么').replace(/订的饭花了多少钱/,'花了多少钱')
     .replace(/订饭了吗|订上了吗|订好没有/,'订好了吗').replace(/早晨/,'早餐').replace(/晌午/,'午餐')
     .replace(/^现在还能订(早餐|午餐|晚餐)吗$/,'$1还能订吗')
+    .replace(/^(我)?刚才订了什么$/,'订了什么')
+    .replace(/^(谁帮我订的饭|女儿帮我订好了吗|家人帮我订好了吗|我在哪里吃饭|我的特殊配餐安排好了吗)$/,'订单')
+    .replace(/做好了吗$|送到哪[里儿]了$|到哪了$/,'配送进度')
+    .replace(/取餐码是多少$/,'取餐码')
   const query=text.match(/^(?:帮我查一下|看看|查一下|我想知道)?我?(昨天|今天|明天|后天)?(?:的)?(早餐|午餐|晚餐|三餐|这顿饭?|我的饭|饭)?(?:的)?(吃什么|吃了什么|吃什么了|吃了多少|吃什么菜|订了什么|订好了吗|订了吗|我订饭了吗|订单|多少钱|花了多少钱|配送进度|送到了吗|几点截止|什么时候截止|还能订吗|取餐码|安排)$/)
   if(!query)return
   const [,when='今天',meal,ask]=query
@@ -205,9 +209,17 @@ export async function answerTasks(raw,s,read,current,prior,deck,active){
 }
 
 export function plateAnswer(raw,deck,slot){
-  const text=normalize(raw)
+  const text=normalize(raw).replace(/^帮我找个便宜/,'换个便宜').replace(/^随便整点别太贵$/,'便宜点')
+    .replace(/^换回刚才那份$/,'换回来').replace(/^为什么推荐这个$/,'为什么推荐这份')
+    .replace(/^(好|行|可以)?就(吃)?这(个|份|一份)了?$/,'这份多少钱')
+  const wanted=text.match(/^(?:我想吃|给我换成|换成|算了还是|就那个红红的)(.{1,10}?)吧?$/)
+  if(wanted&&deck?.prefer&&!/吗|怎么|什么|能不能|过敏|不舒服|禁忌/.test(text)){
+    const message=deck.prefer(wanted[1].replace('西红柿','番茄'))
+    const result=plateAnswer('这份多少钱',deck,slot)
+    return {...result,text:message+'\n'+result.text}
+  }
   const change=text.match(/^(?:我)?(?:今天)?(早餐|午餐|晚餐)?(?:我)?(?:不想吃|不吃|换掉)([\u4e00-\u9fa5]{1,6}?)(?:给我)?(?:换个|换一个|换一份)?(便宜点的?|便宜一点的?)?$/)
-  const budget=text.match(/^(?:这顿饭?|每顿|这份饭?)?(?:预算|不要超过|不超过)(\d{1,4})(?:元|块钱?)$/)
+  const budget=text.match(/^(?:今天|这顿饭?|每顿|这份饭?)?(?:预算|别超过|不要超过|不超过)(\d{1,4})(?:元|块钱?)$/)
   const cheaper=/^(?:给我)?(?:换个|换一份|再)?便宜一?点的?$/.test(text)
   const undo=/^(换回来|换回去|撤销换菜|刚才换错了)$/.test(text)
   if(!change&&!budget&&!cheaper&&!undo&&!/^(这份饭?多少钱|这份有什么|整餐营养|这份营养怎么样|为什么推荐这份)$/.test(text))return
@@ -217,7 +229,7 @@ export function plateAnswer(raw,deck,slot){
   if(undo)result=deck.revert()
   else if(change||cheaper||budget)result=deck.adjust(change?.[2],cheaper||!!change?.[3],budget?Number(budget[1]):null)
   const d=deck.describe()
-  return {title:labels[slot]+'餐盘 · 未提交',photo:d.photo,canUndo:d.canUndo, text:[
+  return {title:labels[slot]+'餐盘 · 未提交',draft:true,photo:d.photo,canUndo:d.canUndo, text:[
     result,d.names,d.price,text.includes('营养')&&d.nutrition,
     text.includes('推荐')&&(d.reason||'这份餐暂无具体推荐理由')
   ].filter(Boolean).join('\n'),button:'返回餐盘核对'}

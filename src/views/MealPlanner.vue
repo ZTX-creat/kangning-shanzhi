@@ -10,8 +10,8 @@ const needs=request.split(/(?=早餐|午餐|晚餐)/)
 const usual=/照常安排|和平时一样|按平时/.test(request)
 const menu=!!(s.bound||s.serviceHome||s.page==='menu')
 const permitted=!s.family||target.access==='order'||(!menu&&target.access==='manage')
-const rows=ref([]),busy=ref(false),error=ref(''),date=ref(offset(s.today,request.includes('今天')||usual&&!request.includes('明天')?0:1))
-const length=ref(props.request?.includes('周')?7:1)
+const rows=ref([]),busy=ref(false),error=ref(''),date=ref(offset(s.today,request.includes('后天')?2:request.includes('今天')||usual&&!request.includes('明天')?0:1))
+const length=ref(/三天|3天/.test(request)?3:/周|七天|7天/.test(request)?7:1)
 const budget=ref(props.request?.match(/(?:不超过|预算|不要超过)(\d+)元/)?.[1]||'')
 const groups=[['staple','porridge'],['meat','egg','bean'],['vegetable'],['soup']]
 const names={breakfast:'早餐',lunch:'午餐',dinner:'晚餐'}
@@ -92,7 +92,8 @@ async function submit(){
     try{
       if(menu)await props.forms.write('/dining/orders/'+s.id,{...body,menu_date:r.day,expected_cents:cost(r),expected_institution:r.inst},'POST')
       else await props.forms.write('/personal/plans/'+s.id,{...body,plan_date:r.day})
-      r.status=menu?'已订好':'计划已保存'
+      await verify(r)
+      if(r.unknown)break
     }catch(e){
       if(e instanceof TypeError){await verify(r);break}
       r.status='未提交成功 · '+e.message
@@ -107,7 +108,7 @@ defineExpose({busy})
   <p v-if="usual">按平时的偏好搭配，已安排的餐次保持不变。</p>
   <fieldset :disabled="busy">
     <label>从哪天开始<input type="date" v-model="date" :min="s.today" @change="rows=[]"></label>
-    <select v-model="length" aria-label="天数" @change="rows=[]"><option :value="1">一天</option><option :value="7">一周</option></select>
+    <select v-model="length" aria-label="天数" @change="rows=[]"><option :value="1">一天</option><option :value="3">三天</option><option :value="7">一周</option></select>
     <label v-if="menu">所选餐费预算（元）<input type="number" min="0" v-model="budget" placeholder="不限"></label>
     <button @click="generate">重新搭配</button>
     <p v-if="!permitted">当前授权只允许查看此安排。</p>

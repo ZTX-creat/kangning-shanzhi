@@ -35,3 +35,17 @@ const mixed=await combined('今天不想吃鱼，给我换个便宜点的，晚�
   return [{meal_type:'lunch',items:[],supplier_info:{total:13}}]
 },'lunch',{adjust:(avoid,cheap)=>{assert.equal(avoid,'鱼');assert(cheap);return '换成豆腐'},describe:()=>({names:'豆腐'})},()=>true)
 assert.match(mixed.text,/换成豆腐[\s\S]+白菜炒鸡蛋[\s\S]+13元/)
+for(const q of ['谁帮我订的饭','我的饭做好了吗','我的饭送到哪里了','我在哪里吃饭','我的取餐码是多少','我刚才订了什么','女儿帮我订饭了吗']){
+  const result=await lookup(q,s,async()=>[{meal_type:'lunch',family_name:'小张',items:[],supplier_info:{pickup_code:'123'}}],'lunch')
+  assert.match(result?.text,/小张代订/,q)
+  if(q.includes('取餐码'))assert.match(result.text,/123/)
+}
+const actions=await build({entryPoints:['src/lib/assistantActions.js'],bundle:true,write:false,format:'esm'})
+const {reminderDraft,splitTasks}=await import('data:text/javascript;base64,'+Buffer.from(actions.outputFiles[0].text).toString('base64'))
+const now=new Date(2026,11,31,16)
+const tasks=splitTasks('明天早上想喝粥，中午出去吃，晚上女儿回来，两个人吃饭，顺便提醒我下午三点半买鸡蛋')
+assert.equal(tasks.reminder,'明天提醒我下午三点半买鸡蛋')
+assert.deepEqual(reminderDraft(tasks.reminder,now),{text:'买鸡蛋',daily:false,date:new Date(2027,0,1,15,30)})
+assert.equal(reminderDraft('提醒我下午买鸡蛋',now).date,undefined)
+assert.equal(reminderDraft('每天上午八点提醒我吃饭',now).date.getDate(),1)
+console.log('Order aliases, mixed tasks and reminder dates passed')

@@ -2,13 +2,39 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   Bone, Droplets, Drumstick, Fish, FlaskConical, HeartPulse, Leaf, Pause, Play, SkipBack,
-  SkipForward, Soup, Sparkles, Sun, Utensils, Volume2, VolumeX, Wheat, X,
+  SkipForward, Soup, Sparkles, Sun, Utensils, Volume2, VolumeX, Wheat, X, Mic,
 } from 'lucide-vue-next'
 import type { VideoData } from '../types'
-import { speak, stopSpeech } from '../lib/speech'
+import { speak, stopSpeech, voiceInput } from '../lib/speech'
 
 const props = defineProps<{ video: VideoData }>()
-const emit = defineEmits<{ close: []; complete: [] }>()
+const emit = defineEmits<{ close: []; complete: []; next: [] }>()
+const native=ref<HTMLVideoElement>(),hearing=ref(false),feedback=ref('')
+let abort:(()=>void)|undefined
+function listen(){
+  if(hearing.value){abort?.();hearing.value=false;return}
+  const media=native.value
+  if(media)media.pause()
+  else pause()
+  hearing.value=true
+  feedback.value=''
+  abort=voiceInput(raw=>{
+    const t=raw.replace(/[，。？！\s]/g,'')
+    hearing.value=false
+    if(/^(关闭|退出)(视频)?$/.test(t))return emit('close')
+    if(/^(下一个|换一个)(视频)?$/.test(t))return emit('next')
+    if(t==='暂停')return
+    if(/^(重播|从头播放|重新播放)$/.test(t)){
+      if(media)media.currentTime=0
+      else index.value=elapsed.value=0
+    }else if(media&&/声音|音量/.test(t)&&/大|小/.test(t)){
+      media.volume=Math.max(0,Math.min(1,media.volume+(/大/.test(t)?.15:-.15)))
+      media.muted=false
+    }else if(!/^(继续|播放|继续播放)$/.test(t)){feedback.value='没有听清，请再说一次。';return}
+    if(media)media.play().catch(()=>feedback.value='请点播放继续。')
+    else play()
+  },m=>{feedback.value=m;hearing.value=false},()=>{hearing.value=false})
+}
 
 const index = ref(0)
 const elapsed = ref(0)
@@ -121,6 +147,7 @@ onMounted(() => {
   if (!props.video.url) startTimer()
 })
 onBeforeUnmount(() => {
+  abort?.()
   stopTimer()
   stopSpeech()
   window.removeEventListener('keydown', onKeydown)
@@ -140,8 +167,10 @@ onBeforeUnmount(() => {
           <button class="icon-btn" aria-label="关闭小课堂" @click="emit('close')"><X :size="21" /></button>
         </header>
 
+        <button class="videoMic" @click="listen"><Mic/>{{hearing?'正在听 · 停止':'语音控制'}}</button>
+        <p v-if="feedback" role="status">{{feedback}}</p>
         <div v-if="video.url" class="video-native">
-          <video :src="video.url" controls autoplay @ended="finish">
+          <video ref="native" :src="video.url" controls autoplay @ended="finish">
             <track v-if="video.captions" kind="captions" label="中文" default />
           </video>
         </div>
@@ -186,6 +215,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.videoMic{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;font-size:20px;color:#13543c;background:#e5f5ed;border:none}
 .video-backdrop {
   position: fixed; inset: 0; z-index: 95; background: rgba(18, 26, 21, .72);
   backdrop-filter: blur(8px); display: grid; place-items: center; padding: 18px;

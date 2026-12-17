@@ -24,6 +24,81 @@ try{
   await p.screenshot({path:'live-today.png'})
   await p.click('.elderNav button:nth-child(2)')
   const talk=p.locator('dialog.talk[open]')
+  const ask=async text=>{
+    await talk.getByRole('button',{name:/^(继续)?打字问$/}).click()
+    await talk.locator('textarea').fill(text)
+    await talk.getByText('发送问题').click()
+    await talk.locator('.response,[role=alert]').first().waitFor()
+    const message=await talk.innerText()
+    assert(!await talk.locator('[role=alert]').count(),message)
+    return message
+  }
+  const preview=await ask('帮我订明天午饭')
+  assert.match(preview,/请核对订餐/)
+  assert.match(await ask('就这个'),/请核对订餐/)
+  await talk.getByText('先不办',{exact:true}).click()
+  assert.match(await ask('明天午餐订好了吗'),/未查到有效订单/)
+  let commits=0
+  p.on('request',r=>{
+    if(r.url().includes('/dining/assistant/')&&r.postDataJSON().confirmation){
+      commits++
+    }
+  })
+  await p.evaluate(()=>{
+    const queue=['帮我订明天午饭','确认订餐']
+    window.SpeechRecognition=class {
+      start(){
+        const transcript=queue.shift()
+        if(!transcript)return this.onend()
+        const result=[{transcript}]
+        result.isFinal=true
+        setTimeout(()=>this.onresult({results:[result]}),50)
+      }
+      abort(){}
+    }
+    window.speechSynthesis.speak=u=>setTimeout(()=>u.onend?.(),50)
+  })
+  await talk.getByText('返回',{exact:true}).click()
+  await talk.getByText('连续对话',{exact:true}).click()
+  await talk.getByText('已核实订单',{exact:true}).waitFor().catch(async e=>{console.log(await talk.innerText());throw e})
+  await talk.getByText('结束连续语音',{exact:true}).click()
+  assert.equal(commits,1)
+  assert.match(await ask('帮我修改明天午饭'),/想换哪道菜/)
+  const changed=await ask('换一份')
+  assert.match(changed,/请核对改餐/)
+  assert.match(await ask('确认改餐'),/已核实订单/)
+  assert.equal(commits,2)
+  assert.match(await ask('取消明天午饭'),/请核对退餐/)
+  assert.match(await ask('确认退餐'),/已核实退餐/)
+  assert.equal(commits,3)
+  assert.match(await ask('明天午餐订好了吗'),/未查到有效订单/)
+  assert.match(await ask('明天下午三点提醒我买鸡蛋'),/请核对提醒/)
+  assert.match(await ask('确认提醒'),/已核实提醒/)
+  assert.match(await ask('删除买鸡蛋提醒'),/请核对删除提醒/)
+  assert.match(await ask('确认删除提醒'),/已核实办理结果/)
+  assert.match(await ask('读一篇文章'),/换一篇/)
+  assert.match(await ask('收藏'),/请核对收藏/)
+  assert.match(await ask('确认收藏'),/已核实办理结果/)
+  assert.match(await ask('补记昨天午餐一个苹果'),/苹果1份/)
+  assert.match(await ask('确认记录'),/已核实办理结果/)
+  assert.match(await ask('修改昨天午餐苹果半份'),/苹果0.5份/)
+  assert.match(await ask('确认记录'),/已核实办理结果/)
+  assert.match(await ask('删除昨天午餐记录'),/请核对删除记录/)
+  assert.match(await ask('确认删除记录'),/已核实办理结果/)
+  assert.match(await ask('今天花了多少钱'),/有效订单/)
+  assert.match(await ask('帮我订明天午饭，提醒我明天下午三点买青菜'),/先办哪一件/)
+  assert.match(await ask('第二件'),/请核对提醒/)
+  await talk.getByText('先不办',{exact:true}).click()
+  await talk.getByText('清空待办建议',{exact:true}).click()
+  await talk.getByText('返回',{exact:true}).click()
+  console.log('Reviewed, stopped, created, changed, cancelled, read back orders and verified reminder')
+  for(const [query,title] of [['帮我看看有没有消息','消息与授权'],['我的健康档案审核了吗','档案审核'],['今天还有什么事情','今天和之前的待办'],['我的饭做好了吗','今天订单']]){
+    await talk.getByText('打字问',{exact:true}).click()
+    await talk.locator('textarea').fill(query)
+    await talk.getByText('发送问题').click()
+    await talk.locator('h1').getByText(title).waitFor()
+    await talk.getByText('返回',{exact:true}).click()
+  }
   await talk.getByText('更多问题').click()
   await talk.getByText('膳知记住了什么').click()
   await talk.locator('textarea').fill('喜欢青菜')
@@ -42,7 +117,9 @@ try{
     else{
       await p.click('.moreMeals summary')
       await p.getByText(/· 三餐日历/).click()
+      const today=await p.locator('[aria-label="用餐日期"]').inputValue()
       await p.click('[aria-label="后一天"]')
+      await p.waitForFunction(day=>document.querySelector('[aria-label="用餐日期"]')?.value>day,today)
     }
     await p.click('.mealRow')
     await p.locator('dialog[open]').getByText('院内选餐').click()
@@ -57,5 +134,33 @@ try{
   const result=await sent
   assert(result.ok(),await result.text())
   await p.waitForSelector('.mealRow:has-text("已提交")')
+  await p.click('.elderNav button:nth-child(2)')
+  const batch=await ask('帮我订未来三天的饭')
+  assert.match(batch,/请逐餐核对/)
+  const manual=result.request().postDataJSON()
+  console.log('Manual booking',manual.menu_date,manual.meal_type)
+  assert(batch.includes(manual.menu_date))
+  assert.match(batch,/已有安排，保留/)
+  const count=Number(batch.match(/新增(\d+)餐/)[1])
+  const receipts=await ask('确认批量订餐')
+  assert.equal(commits,3+count)
+  assert.equal(receipts.match(/已核实订单/g)?.length,count,receipts)
+  const repeat=await ask('帮我订未来三天的饭')
+  assert.match(repeat,/没有新增安排/)
+  assert.equal(repeat.match(/已有安排，保留/g)?.length,9)
+  assert.match(await ask('申请特殊配餐'),/请核对发送/)
+  assert.match(await ask('确认发送'),/已核实办理结果/)
+  assert.match(await ask('我的护理留言回复了吗'),/申请特殊配餐/)
+  assert.match(await ask('我对花生过敏，帮我记下来'),/核对健康档案补充/)
+  await talk.getByText('确认提交审核',{exact:true}).click()
+  await talk.getByText(/已核实送审记录/).waitFor()
+  assert.match(await ask('我的健康档案审核了吗'),/待核实/)
+  console.log('Batch booking verified',count)
+  await talk.getByText('返回',{exact:true}).click()
+  await talk.getByText('打字问',{exact:true}).click()
+  await talk.locator('textarea').fill('我对花生过敏，帮我记下来')
+  await talk.getByText('发送问题').click()
+  await talk.getByText('带到档案核对').click()
+  assert.equal(await p.locator('#healthNote').inputValue(),'我对花生过敏，帮我记下来')
   console.log('Mode saved, tomorrow menu, guided selection, confirmation and calendar passed')
 }finally{await browser.close()}

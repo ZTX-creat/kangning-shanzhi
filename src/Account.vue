@@ -59,6 +59,15 @@ async function setDisplay(value:string){
 function command(raw:string){
   const text=raw.replace(/[，。？！?!\s]/g,'')
   const s=data.value
+  if(/^(我想|我要)?退出登录$/.test(text)){if(confirm('确认退出当前账号？'))logout();return true}
+  if(text==='回到首页'){forms.go('home');return true}
+  if(!s.family&&/^(不要自动说话了|关闭自动播报)$/.test(text)){
+    localStorage.setItem(`brief:${s.owner}:${s.id}`,'no')
+    if(meals.value)meals.value.autoBrief=false
+    forms.toast('已关闭首页自动播报',false)
+    return true
+  }
+  if(/^(我想)?看看关于饮食健康的视频$/.test(text)){forms.go('lessons');return true}
   if(!senior.value)return false
   if(/^(说慢一点|你说慢一点|慢点说)$/.test(text)){speed.value='0.7';voiceSpeed();return true}
   if(/^(超大字|再大一点)$/.test(text)){size(2);return true}
@@ -89,6 +98,11 @@ function command(raw:string){
 }
 const assistant=ref<{openPanel:()=>void}>()
 const video=ref<VideoData>()
+async function nextVideo(){
+  const videos:VideoData[]=data.value.videos||await forms.read('/api/account/classroom')
+  if(videos.length<2)return forms.toast('暂时没有其他视频',false)
+  video.value=videos[(videos.findIndex(v=>v.id===video.value?.id)+1)%videos.length]
+}
 let forms:ReturnType<typeof import('./accountForms').mountForms>
 function logout(){
   stopSpeech()
@@ -240,7 +254,7 @@ onMounted(()=>{watchSpeaking(v=>reading.value=v);if(token.value)auth()})
             <a href="#/well" v-if="data.page==='me'">健康服务<ChevronRight/></a>
             <a v-for="[path,label] in data.links" :key="path" :href="'#/'+path">{{label}}<ChevronRight/></a>
           </div>
-          <VideoPlayer v-if="video" :video="video" @close="video=undefined"/>
+          <VideoPlayer v-if="video" :key="video.id" :video="video" @next="nextVideo" @close="video=undefined"/>
           <SeniorAssistant ref="companion" :key="data.id" :data="data" :forms="forms" :meals="meals"
             :large="large" :extra="senior&&extra" :command="command" @notes="notes=$event" @reference="reference" @toggle="toggle"/>
           <AssistantPanel v-if="!senior" ref="assistant" :key="data.id" :inline-only="!data.bound && !data.family"

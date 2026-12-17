@@ -106,6 +106,31 @@ def run(db):
     assert 'deadline' in alerts(10,30)
     order=dining.OrderIn(menu_date=day,meal_type='lunch',dish_ids=[menu['items'][0]['id']],expected_revision='')
     forbidden(dining.submit,pid,order,db,helper)
+    preview=dining.MealReview(day=day,meal='lunch',action='订餐',dishes=order.dish_ids)
+    forbidden(dining.review_meal,pid,preview,db,helper)
+    from unittest.mock import patch
+    with patch.object(companion.assistant,'config',return_value={'configured':True}),patch.object(companion.assistant,'_call_deepseek',return_value=('["确认订餐"]','test')):
+        assert not companion.interpret(pid,companion.IntentInput(text='订午餐'),db,elder)['suggestions']
+    def confirmed(body):
+        token=dining.review_meal(pid,body,db,elder)['confirmation']
+        return body.model_copy(update={'confirmation':token})
+    def conflict(body):
+        try:
+            dining.review_meal(pid,body,db,elder)
+            raise AssertionError('Outdated confirmation accepted')
+        except HTTPException as e:
+            assert e.status_code==409,e.detail
+            db.rollback()
+    accepted=confirmed(preview)
+    with patch.object(dining.time,'time',return_value=9999999999):
+        conflict(accepted)
+    created=dining.review_meal(pid,accepted,db,elder)
+    conflict(accepted)
+    cancel=confirmed(dining.MealReview(day=day,meal='lunch',action='退餐',revision=created['revision']))
+    dining.review_meal(pid,cancel,db,elder)
+    conflict(accepted)
+    conflict(cancel)
+    stale=confirmed(preview)
     level('order')
     from backend.accounts.routers import messages
     req=messages.send(pid,'care',messages.Text(text='【用餐协助】请选午餐'),helper.id,db,elder)
@@ -121,6 +146,8 @@ def run(db):
         assert e.status_code==409
         db.rollback()
     result=dining.submit(pid,order,db,helper)
+    conflict(stale)
+    print('AI permission, expiry, repeated confirmation, concurrent booking and cancellation checks passed')
     assert 'deadline' not in alerts(10,30)
     assert 'meal' not in alerts(11,19)
     assert 'meal' in alerts(11,20)

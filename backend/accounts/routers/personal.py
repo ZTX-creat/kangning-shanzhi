@@ -100,9 +100,13 @@ def save_plan(profile_id:int,body:PlanIn,db:Session=Depends(get_db),user:User=De
     return plan_dict(db,row)
 
 @router.delete('/plans/{profile_id}/{plan_id}')
-def delete_plan(profile_id:int,plan_id:int,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
+def delete_plan(profile_id:int,plan_id:int,db:Session=Depends(get_db),user:User=Depends(get_current_user),expected_revision:str|None=None):
+    from ..services.care import lock
+    lock(db)
     ensure_person(db,user,profile_id,'manage');row=db.get(PersonalMealPlan,plan_id)
     if not row or row.profile_id!=profile_id:raise HTTPException(404,'计划不存在')
+    if expected_revision is not None and expected_revision!=row.updated_at.isoformat():
+        raise HTTPException(409,'计划发生变化，请重新核对')
     if row.plan_date<dt.date.today():raise HTTPException(409,'历史计划不可删除')
     db.delete(row);audit(db,user,'personal.plan.delete',plan_id,{});db.commit();return {'ok':True}
 
@@ -134,6 +138,7 @@ def intake(profile_id:int, day:dt.date, db:Session=Depends(get_db), user:User=De
     return dict(count=count, missing=missing, totals={k:round(v,1) for k,v in totals.items()})
 
 class RecordIn(BaseModel):
+    expected_revision:str|None=Field(None,max_length=50)
     create_only:bool=False
     record_date:dt.date
     meal_type:Meal
@@ -144,7 +149,20 @@ class RecordIn(BaseModel):
 @router.get('/records/{profile_id}')
 def records(profile_id:int,record_date:dt.date,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
     person(db,user,profile_id)
-    return [{'id':r.id,'record_date':r.record_date.isoformat(),'meal_type':r.meal_type,'items':r.items,'note':r.note,'feeling':r.feeling} for r in db.scalars(select(PersonalFoodRecord).where(PersonalFoodRecord.profile_id==profile_id,PersonalFoodRecord.record_date==record_date)).all()]
+    return [{'id':r.id,'revision':r.updated_at.isoformat(),'record_date':r.record_date.isoformat(),'meal_type':r.meal_type,'items':r.items,'note':r.note,'feeling':r.feeling} for r in db.scalars(select(PersonalFoodRecord).where(PersonalFoodRecord.profile_id==profile_id,PersonalFoodRecord.record_date==record_date)).all()]
+
+@router.delete('/records/{profile_id}/{record_id}')
+def delete_record(profile_id:int,record_id:int,expected_revision:str,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
+    from ..services.care import lock
+    lock(db)
+    ensure_person(db,user,profile_id,'manage')
+    row=db.get(PersonalFoodRecord,record_id)
+    if not row or row.profile_id!=profile_id:raise HTTPException(404,'记录不存在')
+    if row.updated_at.isoformat()!=expected_revision:raise HTTPException(409,'记录已更新，请重新核对')
+    db.delete(row)
+    audit(db,user,'personal.food_record.delete',profile_id,{'record':record_id})
+    db.commit()
+    return {'ok':True}
 
 @router.put('/records/{profile_id}')
 def save_record(profile_id:int,body:RecordIn,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
@@ -155,6 +173,8 @@ def save_record(profile_id:int,body:RecordIn,db:Session=Depends(get_db),user:Use
     row=db.scalar(select(PersonalFoodRecord).where(PersonalFoodRecord.profile_id==profile_id,PersonalFoodRecord.record_date==body.record_date,PersonalFoodRecord.meal_type==body.meal_type))
     if row and body.create_only:
         raise HTTPException(409,'这餐已有记录，原记录已保留，请先核对。')
+    if body.expected_revision is not None and body.expected_revision!=(row.updated_at.isoformat() if row else ''):
+        raise HTTPException(409,'记录已变化，请重新核对。')
     if not row:row=PersonalFoodRecord(profile_id=profile_id,record_date=body.record_date,meal_type=body.meal_type);db.add(row)
     items=[]
     for item in body.items:

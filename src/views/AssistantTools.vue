@@ -1,4 +1,5 @@
 <script setup>
+import {reminderDraft} from '../lib/assistantActions'
 import {computed,ref,onMounted,onUnmounted,watch} from 'vue'
 import {speak,voiceInput,stopSpeech} from '../lib/speech'
 import MealPlanner from './MealPlanner.vue'
@@ -109,9 +110,11 @@ async function save(change,after){
 }
 function add(){
   if(!text.value.trim())return
+  if(/提醒我|计时/.test(request.value)&&!due.value){error.value='请先选择具体提醒时间。';return}
   const task={text:text.value.trim(),done:false,due:due.value?new Date(due.value).toISOString():null,daily:!!due.value&&daily.value}
   if(task.due&&Date.parse(task.due)<=Date.now()){error.value='请选择以后的提醒时间';return}
-  save({tasks:[task,...notes.value.tasks]},()=>{text.value=due.value='';daily.value=false})
+  if(notes.value.tasks.some(t=>!t.done&&t.text===task.text&&t.due===task.due)){error.value='已有相同待办，请核对下方清单。';return}
+  save({tasks:[task,...notes.value.tasks]},()=>{text.value=due.value=request.value='';daily.value=false})
 }
 function complete(t){
   const tasks=notes.value.tasks.map(item=>{
@@ -173,10 +176,10 @@ function start(view,raw='',mealOverride=''){
     }
   }
   if(view==='tasks'){
-    const m=raw.match(/(\d+)分钟后?/)
-    text.value=raw.replace(/^(帮我)?(设置|添加)?(计时|提醒我|买菜清单|备忘)[：:]?/,'').replace(/\d+分钟后?(提醒我)?/,'')||(m?'计时结束':'')
-    due.value=m?localTime(Date.now()+Number(m[1])*60000)+':'+String(new Date().getSeconds()).padStart(2,'0'):''
-    daily.value=false
+    const task=reminderDraft(raw)
+    text.value=task.text
+    due.value=task.date?localTime(task.date)+':'+String(task.date.getSeconds()).padStart(2,'0'):''
+    daily.value=task.daily
   }
   if(view==='help'||view==='expert'){
     if(view==='help')syncProgress()
@@ -224,7 +227,7 @@ function saveJournal(row){
     if(ok())row.status='已保存'
   })
 }
-defineExpose({start,reset,current,progress,locked:computed(()=>planner.value?.busy)})
+defineExpose({start,reset,current,progress,reload,locked:computed(()=>planner.value?.busy)})
 function send(){
   if(props.view==='expert'){
     const name=experts.value.find(x=>x.id===expert.value)?.name
@@ -409,7 +412,8 @@ function listen(){
         <button v-if="!s.family" @click="save({desktop:!notes.desktop})">{{notes.desktop?'关闭桌面提醒':'开启 Windows 桌面提醒'}}</button>
         <p v-if="!s.family">供餐前10分钟、院内选餐截止前30分钟和计时结束时提醒。桌面通知不显示个人信息。</p>
         <label>要办的事<input v-model="text" maxlength="80" placeholder="买鸡蛋、准备午餐…"></label>
-        <label>提醒时间（选填）<input type="datetime-local" step="1" v-model="due"></label>
+        <p v-if="request.includes('提醒我')&&!due">{{request}}，请选具体日期和时间。</p>
+        <label>提醒时间{{/提醒我|计时/.test(request)?'':'（选填）'}}<input type="datetime-local" step="1" v-model="due"></label>
         <label v-if="due"><input type="checkbox" v-model="daily">每天重复</label>
         <button :disabled="!text.trim()" @click="add">确认添加</button>
         <article v-for="(t,i) in notes.tasks" :key="i">

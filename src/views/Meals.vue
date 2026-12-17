@@ -209,7 +209,12 @@ function photoRecord(text){
   note.value='图片或手动输入 · 每项暂按一份估算，请核对实际食用份量'
   return true
 }
-defineExpose({command,slot,deckRef,prepareRecord,photoRecord})
+function draftPortion(index){
+  if(!elderHome||!arrangement.value||row.value.actual||s.value.day!==s.value.today||busy.value)return false
+  estimate(feedback[index])
+  return true
+}
+defineExpose({command,slot,deckRef,prepareRecord,photoRecord,choose,draftPortion,autoBrief})
 function estimate([title,fraction]){
   show('记一餐',slot.value)
   items.value.forEach(i=>i.servings=Number((i.servings*fraction).toFixed(2)))

@@ -137,6 +137,7 @@ def _submit_core(db: Session, elder: ElderlyProfile, body: OrderIn,
         MealOrder.menu_date == body.menu_date,
         MealOrder.meal_type == body.meal_type))
     now = dt.datetime.now()
+    rebooking = order is not None and order.status == OrderStatus.cancelled
     if order is None:
         order = MealOrder(elder_id=elder.id, menu_date=body.menu_date,
                           meal_type=body.meal_type, status=OrderStatus.submitted,
@@ -156,7 +157,7 @@ def _submit_core(db: Session, elder: ElderlyProfile, body: OrderIn,
         order.source = source
         order.status = OrderStatus.submitted
         order.remark = body.remark
-        action = "order.update"
+        action = "order.create" if rebooking else "order.update"
 
     for d in dishes:
         n = d.nutrition

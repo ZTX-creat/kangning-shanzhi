@@ -39,7 +39,7 @@ async function req(path, opts) {
     } else if (d && d.message) {
       msg = d.message;
     }
-    throw new Error(msg);
+    throw Object.assign(new Error(msg),{status:res.status});
   }
   return data;
 }
@@ -97,6 +97,7 @@ async function diningOrders(){
  diningLayout(`<div class="dining-section-head"><h2>助餐订单</h2>${diningDate()}</div>${rows.map(o=>diningCard(MEAL_CN[o.meal_type],`<p>${esc(o.items.map(i=>i.dish.name).join('、'))}</p><p>${o.fulfillment?esc(o.fulfillment.institution)+' · '+MODE_CN[o.fulfillment.mode]:'历史选餐记录'}</p>${o.fulfillment?`<p>${esc(o.fulfillment.address)} ${esc(o.fulfillment.contact||'')}</p>`:''}${o.supplier_info?`<p>订单参考金额：¥${o.supplier_info.total.toFixed(2)}</p>${o.supplier_info.pickup_code&&o.status!=='cancelled'?`<p>取餐码：<strong>${esc(o.supplier_info.pickup_code)}</strong> · 就餐时向机构出示</p>`:''}`:''}<span class="dining-badge">${o.status==='cancelled'?'已取消':STATUS_CN[o.fulfillment?.status]||'已提交'}</span>${o.status!=='cancelled'&&(!o.fulfillment||o.fulfillment.status==='submitted')?`<button class="dining-secondary" data-cancel="${o.id}">取消此餐</button>`:''}`)).join('')||'<div class="dining-card">当天暂无记录。<a href="#/menu">去选择餐食 →</a></div>'}`,'orders');bindDiningDate();
  document.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=async()=>{if(!confirm('确认取消此餐？'))return;try{await req(`/dining/orders/${DINING.elder}/${b.dataset.cancel}`,{method:'DELETE'});toast('已取消');diningRoute()}catch(e){toast(e.message,true)}});
 }
+let pendingHealthNote
 async function diningHealth(){
  const [history,alg,res,profile]=await Promise.all([req('/dining/health/'+DINING.elder),req('/dict/allergen'),req('/dict/restriction'),req('/dining/profile/'+DINING.elder)]);
  const choices=(list,name)=>list.map(x=>`<label class="dining-check"><input type="checkbox" name="${name}" value="${esc(x.code)}">${esc(x.name)}</label>`).join('');
@@ -385,6 +386,15 @@ async function diningRoute(){
       $app.prepend(note)
       for(const order of special)if(order.hold||order.special)$(`[data-cancel="${order.id}"]`)?.remove()
     }
+    if(pendingHealthNote&&version===run){
+      if(page==='health'&&pendingHealthNote.id===s.id&&$('#healthNote')){
+        const field=$('#healthNote')
+        field.value=pendingHealthNote.text
+        field.focus()
+        field.scrollIntoView({block:'center'})
+      }
+      pendingHealthNote=null
+    }
     if(page==='health'&&$('#healthForm'))$('#healthForm').addEventListener('submit',event=>{
       if(!confirm('确认将过敏和禁忌信息提交给专业人员核实？')){
         event.preventDefault()
@@ -425,6 +435,10 @@ setInterval(refreshProgress,45000)
 return {
   refresh:diningRoute,
   read:req,
+  draftHealth(id,text){
+    pendingHealthNote={id,text}
+    this.go('health')
+  },
   async write(path,body,method='PUT'){
     return req(path,{method,body:JSON.stringify(body)})
   },

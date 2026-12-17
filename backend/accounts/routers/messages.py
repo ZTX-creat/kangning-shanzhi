@@ -31,6 +31,7 @@ class Letter(Base):
 
 class Text(BaseModel):
     text: str = Field(min_length=1, max_length=300)
+    expected_institution: int | None = None
 
 
 def clean(body):
@@ -74,7 +75,11 @@ def letters(pid: int, channel: Literal["wishes", "care"], family: int = 0,
 @router.post("/letters/{pid}/{channel}")
 def send(pid: int, channel: Literal["wishes", "care"], body: Text, family: int = 0,
          db=Depends(get_db), user=Depends(get_current_user)):
+    from ..services.care import lock
+    lock(db)
     iid, fid = thread(db, user, pid, channel, family)
+    if body.expected_institution is not None and body.expected_institution != iid:
+        raise HTTPException(409, "所属机构已更改，请重新核对收件人")
     row = Letter(person=pid, institution=iid, family=fid, text=clean(body), author=user.id)
     db.add(row)
     db.flush()

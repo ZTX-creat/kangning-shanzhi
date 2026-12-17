@@ -266,7 +266,17 @@ function changeOthers(words){
   use(rows)
   return props.menu?`原来${old}，现在${price.value}`:'已调整居家计划草稿'
 }
-defineExpose({command,adjust,describe,revert,recall,changeOthers,keep,pinned,plate})
+function prefer(term){
+  const matches=d=>d.eligible!==false&&d.remaining!==0&&d.name.includes(term)
+  if(plate.value.some(matches))return '当前餐盘已经有您想吃的菜。'
+  const index=pools.value.findIndex(pool=>pool.some(matches))
+  if(index<0)return `这餐暂时没有找到可选的“${term}”，原餐盘已保留。`
+  const rows=[...plate.value],old=rows[index]
+  rows[index]=pools.value[index].find(matches)
+  use(rows)
+  return `${old.name}换成${rows[index].name}，其他菜不变。`
+}
+defineExpose({command,adjust,describe,revert,recall,changeOthers,keep,pinned,plate,prefer})
 watch(()=>props.dishes,()=>{
   lastIndex=null
   pinned.value=[]

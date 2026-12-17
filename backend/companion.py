@@ -1,5 +1,6 @@
 """Private assistant settings, photo transcription and read-only work summaries."""
 import base64
+import json
 import re
 import os
 import subprocess
@@ -22,6 +23,36 @@ from .accounts.models import Base
 from .accounts.routers import admin, nutrition, personal, supplier
 
 router = APIRouter(prefix="/companion", lifespan=meal_alerts.lifespan)
+
+
+class IntentInput(BaseModel):
+    text: str = Field(min_length=1,max_length=600)
+
+
+@router.post("/interpret/{person}")
+def interpret(person:int,body:IntentInput,db=Depends(get_db),user=Depends(get_current_user)):
+    """Only propose phrases from the read/preview vocabulary, never confirmations."""
+    personal.person(db,user,person)
+    if assistant._precheck(body.text) or not assistant.config()['configured']:
+        return {'suggestions':[]}
+    choices=['今天吃什么','我的饭订好了吗','我的饭做好了吗','我的取餐码是多少','今天花了多少钱',
+             '今天还有什么事情','帮我看看有没有消息','我的健康档案审核了吗','最近七天吃得怎么样',
+             '我想看健康视频','帮我读一篇文章','帮我订三天的饭','提前订餐','帮我找个便宜点的',
+             '打开家人协助','打开健康档案','打开个人设置','打开全部功能','打开机构查询与绑定',
+             '社区就餐','送餐到家','查看家属权限','营养师回复我了吗','我的收藏','打开关怀留言']
+    choices.extend(f'{verb}{day}{meal}' for verb in ('帮我订','帮我修改','取消')
+                   for day in ('今天','明天','后天') for meal in ('早餐','午餐','晚餐'))
+    prompt=('将口语转换为最多五条可选操作。只输出JSON字符串数组。仅从给定选项逐字选取。'
+            '没有明确餐次和日期时不要猜测退餐或改餐。不匹配就返回[]。禁止回答、确认、执行或输出其他信息。'
+            +json.dumps(choices,ensure_ascii=False))
+    try:
+        text,_=assistant._call_deepseek([dict(role='system',content=prompt),dict(role='user',content=body.text)])
+        items=json.loads(text)
+    except (assistant.AssistantUnavailable,ValueError):
+        return {'suggestions':[]}
+    if not isinstance(items,list) or len(items)>5 or any(item not in choices for item in items):
+        return {'suggestions':[]}
+    return {'suggestions':list(dict.fromkeys(items))}
 
 
 class Request(Base):

@@ -1,4 +1,9 @@
 import datetime as dt
+import hashlib
+import hmac
+import secrets
+import time
+import json
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -254,6 +259,87 @@ def cancel(elder_id:int,order_id:int,db:Session=Depends(get_db),user:User=Depend
     o.status=OrderStatus.cancelled
     if f:f.status='cancelled'
     audit(db,user,'dining.cancel',order_id,{});db.commit();return {'ok':True}
+
+_review_key=secrets.token_bytes(32)
+
+class MealReview(BaseModel):
+    day: dt.date
+    meal: MealType
+    action: Literal['订餐','改餐','退餐']
+    dishes: list[int] = Field(default_factory=list,max_length=5)
+    revision: str = Field(default='',max_length=50)
+    confirmation: str = Field(default='',max_length=90)
+
+
+@router.post('/assistant/{elder_id}')
+def review_meal(elder_id:int,body:MealReview,db:Session=Depends(get_db),user:User=Depends(get_current_user)):
+    """Rebuild the exact review under the same write lock as the order operation."""
+    from ..services.care import lock
+    from ..services.combos import check_combo
+    from ..services.dining import validate_order
+    from .orders import _load_menu
+    if body.confirmation:
+        lock(db)
+    ensure_person(db,user,elder_id,'order')
+    elder=db.get(ElderlyProfile,elder_id)
+    last=next((o for o in my_orders(elder_id,body.day,db,user) if o['meal_type']==body.meal.value),None)
+    old=last if last and last['status']!='cancelled' else None
+    if (old is None)!=(body.action=='订餐') or body.revision!=(old['revision'] if old else ''):
+        raise HTTPException(409,'订单已变化，请核对最新安排')
+    if old and (old['special'] or old['hold'] or old['status']=='locked' or
+                (old['fulfillment'] or {}).get('status')!='submitted'):
+        raise HTTPException(409,'本餐已经锁定、开始配餐或有特殊安排，请联系工作人员')
+    menu=_load_menu(db,body.day,body.meal)
+    if body.action=='退餐':
+        from ..services.supplier import effective_menu
+        menu=effective_menu(db,menu,db.get(DiningOrder,old['id']).institution_id)
+        if menu.deadline_at<=dt.datetime.now() or menu.status!=MenuStatus.published or menu.locked_at:
+            raise HTTPException(409,'已截止，请联系工作人员')
+        rows=[i['dish'] for i in old['items']]
+        total=(old['supplier_info'] or {}).get('total')
+        place=old['fulfillment']
+        limits=None
+    else:
+        ctx=validate_order(db,elder_id,menu)
+        offers=menus(elder_id,body.day,db,user)
+        offer=next((m for m in offers['meals'] if m['meal_type']==body.meal.value),None)
+        if not offer or not offer['open']:
+            raise HTTPException(409,offers.get('message') or '菜单未开放或已截止')
+        pool={d['id']:d for d in offer['items']}
+        if (not body.dishes or len(set(body.dishes))!=len(body.dishes) or
+                any(i not in pool or pool[i].get('unit_price') is None for i in body.dishes)):
+            raise HTTPException(409,'菜品、库存、价格或饮食限制有变化，请重新选餐')
+        rows=[pool[i] for i in body.dishes]
+        from ..models import Dish
+        errors=check_combo([db.get(Dish,i) for i in body.dishes],body.meal.value)
+        if errors:
+            raise HTTPException(409,'，'.join(errors))
+        total=sum(round(d['unit_price']*100) for d in rows)/100
+        limits=offers['constraints']
+        place=dict(institution=ctx['institution_name'],mode=ctx['mode'],contact=ctx['contact'],
+                   address=ctx['community_address'] if ctx['mode']=='community' else ctx['address'])
+    review=dict(action=body.action,day=body.day,meal=body.meal.value,name=elder.user.real_name,
+                dishes=[d['name'] for d in rows],total=total,place=place,
+                previous=[i['dish']['name'] for i in old['items']] if old else [],
+                previous_total=(old['supplier_info'] or {}).get('total') if old else None,
+                family=old.get('family_name') if old else None)
+    expires=body.confirmation.partition('.')[0] if body.confirmation else str(int(time.time())+180)
+    if not expires.isascii() or not expires.isdecimal() or int(expires)<=time.time():
+        raise HTTPException(409,'核对已过期，请重新确认')
+    snapshot=[expires,user.id,elder_id,review,body.revision,limits,last and last['revision'],
+              [(d['id'],d.get('unit_price')) for d in rows],
+              None if body.action=='退餐' else ctx['institution_id']]
+    digest=expires+'.'+hmac.new(_review_key,json.dumps(snapshot,sort_keys=True,default=str).encode(),hashlib.sha256).hexdigest()
+    if not body.confirmation:
+        return dict(**review,confirmation=digest)
+    if not hmac.compare_digest(digest.encode(),body.confirmation.encode()):
+        raise HTTPException(409,'餐食、档案、费用或用餐信息已变，请重新核对')
+    if body.action=='退餐':
+        return cancel(elder_id,old['id'],db,user)
+    order=OrderIn(menu_date=body.day,meal_type=body.meal,dish_ids=body.dishes,
+                  expected_revision=body.revision,expected_institution=ctx['institution_id'],
+                  expected_cents=round(total*100),remark=old['remark'] if old else None)
+    return submit(elder_id,order,db,user)
 
 @router.get('/fulfillment')
 def fulfillment(menu_date:dt.date,db:Session=Depends(get_db),user:User=Depends(staff)):
