@@ -98,6 +98,15 @@
 - 提前安排三餐逐餐提交，并在提交前校验 `expected_cents` 与 `expected_institution`；订餐、计划、记录增加冲突保护，订单列表返回 `serve_at`，实际记录 `create_only` 防止覆盖；口述与图片估算备注在营养分析中标为 `estimated`；
 - 新增 `tests/assistant_intents.mjs`，并扩展 `tests/senior.mjs`、`tests/senior_flow.py`、`tests/senior_live.mjs`；README 截图增至 79 张，新增问膳知工具与三类工作助手展示。
 
+### AI 7.0：核对、办理与回查（2026-12-17）
+
+- 新增 `backend/accounts/routers/dining.py` 的 `POST /dining/assistant/{elder_id}`：先按当前菜单、订单、饮食限制、特殊餐/暂停供应和餐费重新核对，生成含本人、长者、餐次、菜品、金额、机构、revision 等快照的短期确认凭据；本人或授权人确认后在数据库写锁内执行订餐/改餐/退餐，再读回订单核实。过期、重复确认、未授权、餐食/价格/机构变化、特殊安排和并发修改均按 409 或待核实处理；
+- 「问膳知」可将多件事拆成待办队列（先办哪一件）、连续对话、回查无法确认的办理结果；批量订餐支持三/七天、逐日预算、保留已有安排、按餐确认和部分失败回查，不会把打开预览或批量部分成功当成全部成功；
+- 新增页面助手：朗读当前页面、列出可见控件与可填写字段、安全滚动、聚焦/点击允许的本地控件和有限字段填写；敏感提交不在页面助手自动完成。小课堂播放器增加暂停、重播、切换和音量语音控制；
+- 服务任务覆盖家属邀请/权限/解除授权、营养师服务授权、养老院绑定申请/撤销/进度、院内特殊配餐留言、健康补充、收藏点赞、提醒和饮食记录等；本人敏感操作保留页面确认按钮，记录/计划删除增加 revision 并发校验，机构留言增加 `expected_institution` 校验；
+- 新增 `src/lib/assistantActions.js`、`voiceTasks.js`、`serviceTasks.js`、`pageGuide.js` 与测试 `tests/voice_tasks.mjs`、`tests/assistant_inventory.mjs`；新增 [AI 7.0 验收记录](ai7-coverage.md) 与 [老人端静态检查清单](ai7-inventory.md)（18 个来源、411 处控件定义、138 处业务调用），并明确未覆盖的真实手机、方言、系统推送与全部控件边界；
+- README 截图增至 86 张，新增订餐核对、核实订单、三天批量、逐餐办理结果、多件事拆分、页面助手与服务请求核对，并更新问膳知首页和工具入口。
+
 ### 测试
 
 - 2026-12-15 本地复验：后端 65 个测试（API 权限/流程、安全过滤、推荐边界、院区审计、ALS/BPR/NCF 实验一致性、内容可见性/审核/菜谱安全/收藏历史、AI 降级/拦截/Mock、私密留言、官方导入/SSRF、居家膳食/授权/供货流程）全部通过；
@@ -108,6 +117,7 @@
 - 2026-12-16 本地复验：后端 65 个单元测试仍全部通过；`npm run check` 零错误；Vite 构建成功；`tests/senior_flow.py` 在演示库副本通过，覆盖三级家属授权、模式设置、并发订餐与营养师分析；`tests/senior.mjs` 与 `tests/meal-deck.mjs` 在 320 / 390 / 1280 宽度通过，覆盖语音按钮、无横向溢出、换菜、换一份、订单提交前核对与家人代订流程。
 - 2026-12-16 截图：在隔离演示库副本与最新构建上生成长辈模式、首次模式选择、家人分级授权、消息授权和更新后的全部功能截图；未修改仓库中的 `data/` 与 `.env`。
 - 2026-12-16 问膳知升级复验：`npm run check` 零错误，Vite 构建成功；后端 65 个单元测试通过（两个对 21:00 后早餐截止时间敏感的测试改为固定白天时钟，避免仅因本机时间导致 CI 失败）；`tests/assistant_intents.mjs` 的 576 种问法与 6 类敏感/含糊语句通过；`tests/senior.mjs` 与 `tests/meal-deck.mjs` 在 320 / 390 / 1280 宽度通过；`tests/senior_flow.py` 通过，覆盖助手偏好/并发保护、提醒计算、家庭协助、服务咨询、价格变化与营养分析；本地图片接口对测试菜品图返回候选「西兰花」，照片未写入业务库。
+- 2026-12-17 AI 7.0 本地复验：`npm run check` 零错误；Vite 构建成功；后端 65 个单元测试通过；`tests/assistant_intents.mjs` 通过（576 种问法及提醒解析）；`tests/voice_tasks.mjs` 通过（预算、日期、换菜、提醒日期、所有权、过期、部分失败与只读回查）；`tests/assistant_inventory.mjs` 通过（18 个来源、411 处控件、138 处业务调用）；`tests/senior.mjs` 与 `tests/meal-deck.mjs` 在 320 / 390 / 1280 宽度通过；`tests/senior_flow.py` 通过（权限、过期、重复确认、并发订餐与取消、营养分析）。浏览器实测在隔离演示库完成订餐核对→确认→回查、三天批量新增 7 餐并逐餐回查，以及页面助手、多件事拆分与服务请求核对截图；未修改原 `data/`。
 
 ## 演示与生产的差距
 
@@ -117,6 +127,7 @@
 - 注册审核、家属授权、机构绑定、支付/配送与取餐核验均为演示流程，未接入真实支付、配送、短信或实名核验；
 - 营养值、嘌呤、GI、钾磷、过敏原、清真/素食判断均为估算，必须由机构逐项复核；
 - 本地食材识别模型权重未入库，需自行提供；拍照识别只作候选提示，不能作为营养、过敏原或临床判断；
+- AI 7.0 的语音办理验证使用浏览器注入识别结果，未覆盖真实手机、方言、环境噪声、麦克风拒绝、系统级推送和全部控件；覆盖范围与未完成边界见 `docs/ai7-coverage.md`；
 - 生产上线清单见 `docs/clinical-boundaries.md`。
 
 ## 复现
@@ -127,6 +138,8 @@ npm run build
 python -B -m unittest discover -s tests -p "test_*.py" -v
 node tests/browser.mjs
 node tests/assistant_intents.mjs
+node tests/voice_tasks.mjs
+node tests/assistant_inventory.mjs
 
 # 长辈模式 / 一餐一屏（需要先构建 dist）
 node tests/senior.mjs dist

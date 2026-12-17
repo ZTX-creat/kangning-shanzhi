@@ -182,7 +182,7 @@ type State = {
 | `/care-messages` | `role,resident` | elder,family,care,admin | 私密留言；读取即标记已读；配餐/营养师 403 |
 | `/care-messages` POST | `text` | elder,family,care,admin | 最多 300 字 |
 
-AI 回答不替用户下单、不修改医嘱/档案；急症、用药、提示注入由服务端规则拦截，模型不能放宽过敏/吞咽/宗教/治疗饮食硬约束。
+AI 回答不直接替用户下单或修改医嘱/档案；写操作必须经过核对—确认—回查流程（AI 7.0，见下文）且不能放宽过敏/吞咽/宗教/治疗饮食硬约束；急症、用药、提示注入由服务端规则拦截。
 
 ### 账号与日常膳食（v2.0.0）
 
@@ -232,6 +232,18 @@ AI 回答不替用户下单、不修改医嘱/档案；急症、用药、提示�
 | 工作助手 | `POST /api/account/companion/brief`，`role` 为 `admin | supplier | nutrition`，可选 `profile`、`day`、`question`；先返回当前权限范围的实时统计 `facts`，有 `question` 时才调用 DeepSeek 生成只基于统计的建议，不执行写操作 |
 | 订单金额与机构校验 | `POST /dining/orders/{elder_id}` 新增 `expected_cents` 与 `expected_institution`；与当前菜品总价或供餐机构不一致时返回 409；`GET /dining/orders/{elder_id}` 增加 `serve_at` |
 | 记录防覆盖 | `PUT /personal/records/{profile_id}` 新增 `create_only`；已有同餐记录时返回 409，原记录保留；页面按餐次查询后再保存 |
+
+### AI 7.0 核对、办理与回查（2026-12-17）
+
+| 能力 | 接口 / 规则 |
+| --- | --- |
+| 餐食核对与办理 | `POST /dining/assistant/{elder_id}`，请求 `day`、`meal`、`action`（`订餐 | 改餐 | 退餐`）、`dishes`、`revision`、`confirmation`；未带确认凭据时只重建当前菜单/订单/限制/价格/地点并返回 `confirmation`（约 180 秒有效）与核对结果；带凭据时校验签名、过期、revision、本人/授权身份，与订单提交/取消共用写锁，执行后回查；特殊餐、暂停供应、已锁定/开始配餐、机构变更和并发修改均拒绝或用回查确认 |
+| 问法候选 | `POST /api/account/companion/interpret/{person}` 只读；未配置 DeepSeek 或命中安全前置检查时返回空建议；最多返回 5 个允许列表内短语，不返回确认动作、不执行操作 |
+| 多事项与批量 | 批量订餐前端逐餐调用核对/确认接口，保留已有安排、按日预算、逐餐处理部分成功/失败；任一结果不确定时只允许回查，不自动重试。多事项入口先拆分并选择办理项，不预先提交 |
+| 计划与记录修订 | `POST/PUT /personal/plans` 已有 `expected_revision`；`DELETE /personal/plans/{profile_id}/{plan_id}?expected_revision=` 与 `DELETE /personal/records/{profile_id}/{record_id}?expected_revision=` 同样校验；`GET /personal/records` 返回 `id`、`revision` 和餐次；`PUT /personal/records` 支持 `expected_revision` 与 `create_only` |
+| 机构留言 | `POST /api/account/letters/{pid}/{channel}?family=` 在写锁内校验可选的 `expected_institution`；与当前所属机构不一致返回 409，避免把申请发给错误机构 |
+| 页面助手 | 前端本地能力，无新增后端接口；只读取当前页面、滚动、聚焦安全按钮/本地导航和填写允许字段；敏感提交仍需本人操作 |
+| 其他办理 | 提醒、口味记忆、收藏/点赞、家属授权、营养师授权、绑定申请、服务咨询等沿用各自既有接口；AI 层先核对、由本人确认后再调用，删除/取消同样回查 |
 
 ## 餐次与截止
 
